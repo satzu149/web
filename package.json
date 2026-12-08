@@ -1,0 +1,37 @@
+{
+  "name": "demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "基于 Vite + xq 插件的 HTML 产品原型",
+  "author": "xqkeji.cn",
+  "license": "AGPL-3.0-only OR LicenseRef-xqkeji-commercial",
+  "homepage": "https://xqkeji.cn/",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "banner": "xq-banner html",
+    "build:full": "vite build && xq-banner html",
+    "preview": "vite preview",
+    "pdf": "node export-pdf.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@highlightjs/cdn-assets": "^11.9.0",
+    "@types/jquery": "^4.0.1",
+    "bootstrap": "^5.3.3",
+    "bootstrap-icons": "^1.11.3",
+    "jquery": "^4.1.0",
+    "xq-util": "^1.0.4"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.49.0",
+    "sass": "^1.80.0",
+    "typescript": "^5.9.2",
+    "vite": "^8.0.0",
+    "vite-plugin-xq-include": "^1.1.1",
+    "vite-plugin-xq-multi-input": "^1.1.0",
+    "xq-banner": "^1.0.10"
+  }
+}

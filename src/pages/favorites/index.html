@@ -1,0 +1,29 @@
+<xq-include file="/partials/header.html" title="路线收藏 - 旅途推荐" docClass="page-favorites"></xq-include>
+
+<main class="container py-4">
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+      <h1 class="h3 mb-1"><i class="bi bi-star me-2"></i>我的路线收藏</h1>
+      <p class="text-muted mb-0">已收藏 <strong id="fav-count" class="text-warning">0</strong> 条路线，收藏数据保存在浏览器本地。</p>
+    </div>
+    <a href="/pages/routes/index.html" class="btn btn-outline-primary btn-sm"><i class="bi bi-magic me-1"></i>生成新路线</a>
+  </div>
+
+  <div class="row g-3" id="favorite-list"></div>
+</main>
+
+<!-- 收藏详情弹窗 -->
+<div class="modal fade" id="fav-detail-modal" tabindex="-1" aria-labelledby="fav-detail-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="fav-detail-title">路线详情</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body" id="fav-detail-body"></div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button></div>
+    </div>
+  </div>
+</div>
+
+<xq-include file="/partials/footer.html"></xq-include>

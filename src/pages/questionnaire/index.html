@@ -1,0 +1,88 @@
+<xq-include file="/partials/header.html" title="偏好问卷 - 旅途推荐" docClass="page-questionnaire"></xq-include>
+
+<main class="container py-4">
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+      <h1 class="h3 mb-1"><i class="bi bi-clipboard-check me-2"></i>出游偏好问卷</h1>
+      <p class="text-muted mb-0">填写基本信息与出游偏好，系统将据此构建你的用户画像。</p>
+    </div>
+    <a href="/index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>返回首页</a>
+  </div>
+
+  <form id="questionnaire-form" novalidate>
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <!-- 基本信息 -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-white"><h5 class="card-title mb-0">基本信息</h5></div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="q-name" class="form-label">称呼 <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="q-name" placeholder="2-20 位中文或字母" />
+                <div class="field-error text-danger small mt-1" id="err-name"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="q-days" class="form-label">游玩天数 <span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="q-days" placeholder="1-7 之间的整数" min="1" max="7" />
+                <div class="field-error text-danger small mt-1" id="err-days"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="q-budget" class="form-label">总预算（元）<span class="text-danger">*</span></label>
+                <input type="number" class="form-control" id="q-budget" placeholder="100-50000 之间的整数" min="100" max="50000" />
+                <div class="field-error text-danger small mt-1" id="err-budget"></div>
+              </div>
+              <div class="col-md-6">
+                <label for="q-companion" class="form-label">出行同伴</label>
+                <select class="form-select" id="q-companion">
+                  <option value="独自出行">独自出行</option>
+                  <option value="伴侣同行" selected>伴侣同行</option>
+                  <option value="亲子家庭">亲子家庭</option>
+                  <option value="朋友结伴">朋友结伴</option>
+                </select>
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="form-label">游玩节奏 <span class="text-danger">*</span></label>
+              <div class="d-flex flex-wrap gap-3">
+                <div class="form-check"><input class="form-check-input" type="radio" name="pace" id="pace-relaxed" value="relaxed" /><label class="form-check-label" for="pace-relaxed">轻松（每天 2 个景点）</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="pace" id="pace-normal" value="normal" checked /><label class="form-check-label" for="pace-normal">适中（每天 3 个景点）</label></div>
+                <div class="form-check"><input class="form-check-input" type="radio" name="pace" id="pace-intense" value="intense" /><label class="form-check-label" for="pace-intense">紧凑（每天 4 个景点）</label></div>
+              </div>
+              <div class="field-error text-danger small mt-1" id="err-pace"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 偏好标签 -->
+        <div class="card shadow-sm">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">出游偏好标签 <span class="text-danger">*</span></h5>
+            <small class="text-muted">可多选，靠前的标签权重更高</small>
+          </div>
+          <div class="card-body">
+            <div class="d-flex flex-wrap gap-2" id="tag-options"></div>
+            <div class="field-error text-danger small mt-2" id="err-preferences"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 侧栏 -->
+      <div class="col-lg-4">
+        <div class="card shadow-sm sticky-top" style="top: 80px;">
+          <div class="card-header bg-white"><h5 class="card-title mb-0">提交</h5></div>
+          <div class="card-body">
+            <div class="alert alert-danger d-none" id="form-alert"></div>
+            <p class="text-muted small">提交后将自动构建用户画像，并跳转到智能路线页生成三套行程方案。</p>
+            <button type="submit" class="btn btn-primary w-100" id="submit-btn"><i class="bi bi-check2-circle me-1"></i>生成画像并规划路线</button>
+            <div class="alert alert-info small mt-3 mb-0">
+              <i class="bi bi-shield-check me-1"></i>数据仅保存在你的浏览器本地，不上传服务器。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</main>
+
+<xq-include file="/partials/footer.html"></xq-include>

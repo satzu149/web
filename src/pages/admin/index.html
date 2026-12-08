@@ -1,0 +1,127 @@
+<xq-include file="/partials/header.html" title="管理后台 - 旅途推荐" docClass="page-admin"></xq-include>
+
+<main class="container py-4">
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+      <h1 class="h3 mb-1"><i class="bi bi-gear me-2"></i>管理后台</h1>
+      <p class="text-muted mb-0">景点维护、路线模板管理与用户偏好可视化统计（演示数据，本地存储）。</p>
+    </div>
+    <a href="/index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>返回首页</a>
+  </div>
+
+  <ul class="nav nav-tabs" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-target="#pane-spots" data-bs-toggle="tab" role="tab"><i class="bi bi-geo-alt me-1"></i>景点维护</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" data-bs-target="#pane-templates" data-bs-toggle="tab" role="tab"><i class="bi bi-map me-1"></i>路线模板管理</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" data-bs-target="#pane-stats" data-bs-toggle="tab" role="tab"><i class="bi bi-bar-chart me-1"></i>偏好统计</button></li>
+  </ul>
+
+  <div class="tab-content border border-top-0 p-4 bg-white">
+    <!-- 景点维护 -->
+    <div class="tab-pane fade show active" id="pane-spots" role="tabpanel">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div><h5 class="mb-0">景点列表 <span class="badge bg-primary" id="spot-total">0</span></h5></div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="btn-reset-spots"><i class="bi bi-arrow-counterclockwise me-1"></i>恢复默认</button>
+          <button class="btn btn-sm btn-primary" id="btn-add-spot"><i class="bi bi-plus-lg me-1"></i>新增景点</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+          <thead class="table-light"><tr><th>景点</th><th>区域</th><th>标签</th><th>门票</th><th>时长</th><th>评分</th><th>操作</th></tr></thead>
+          <tbody id="spot-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 路线模板管理 -->
+    <div class="tab-pane fade" id="pane-templates" role="tabpanel">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div><h5 class="mb-0">路线模板 <span class="badge bg-primary" id="template-total">0</span></h5></div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="btn-reset-templates"><i class="bi bi-arrow-counterclockwise me-1"></i>恢复默认</button>
+          <button class="btn btn-sm btn-primary" id="btn-add-template"><i class="bi bi-plus-lg me-1"></i>新增模板</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+          <thead class="table-light"><tr><th>模板名称</th><th>策略</th><th>偏好标签</th><th>天数</th><th>启用</th><th>操作</th></tr></thead>
+          <tbody id="template-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 偏好统计 -->
+    <div class="tab-pane fade" id="pane-stats" role="tabpanel">
+      <div class="alert alert-light border mb-4">
+        <i class="bi bi-info-circle me-2"></i>基于用户问卷数据生成的偏好可视化统计，共 <strong id="stat-questionnaire" class="text-primary">0</strong> 份问卷。
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="card shadow-sm h-100"><div class="card-header bg-white"><h6 class="mb-0">标签偏好排行（累计权重）</h6></div><div class="card-body" id="chart-tags"></div></div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card shadow-sm h-100"><div class="card-header bg-white"><h6 class="mb-0">游玩节奏分布</h6></div><div class="card-body" id="chart-pace"></div></div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card shadow-sm h-100"><div class="card-header bg-white"><h6 class="mb-0">预算区间分布</h6></div><div class="card-body" id="chart-budget"></div></div>
+        </div>
+        <div class="col-lg-7">
+          <div class="card shadow-sm h-100"><div class="card-header bg-white"><h6 class="mb-0">最近问卷</h6></div><div class="card-body table-responsive">
+            <table class="table table-sm table-striped align-middle"><thead><tr><th>称呼</th><th>天数</th><th>预算</th><th>主要偏好</th><th>日期</th></tr></thead><tbody id="recent-profiles"></tbody></table>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- 景点编辑弹窗 -->
+<div class="modal fade" id="spot-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="spot-modal-title">新增景点</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <form id="spot-form">
+        <div class="modal-body">
+          <div class="alert alert-danger d-none" id="spot-alert"></div>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label">景点名称 <span class="text-danger">*</span></label><input class="form-control" id="spot-name" /></div>
+            <div class="col-md-6"><label class="form-label">城市 <span class="text-danger">*</span></label><input class="form-control" id="spot-city" value="星海市" /></div>
+            <div class="col-md-6"><label class="form-label">区域</label><input class="form-control" id="spot-district" /></div>
+            <div class="col-md-6"><label class="form-label">门票（元）<span class="text-danger">*</span></label><input class="form-control" id="spot-ticket" type="number" value="0" /></div>
+            <div class="col-md-4"><label class="form-label">时长（小时）</label><input class="form-control" id="spot-duration" type="number" value="2" /></div>
+            <div class="col-md-4"><label class="form-label">评分</label><input class="form-control" id="spot-rating" type="number" step="0.1" value="4.0" /></div>
+            <div class="col-md-4"><label class="form-label">主题色</label><select class="form-select" id="spot-theme"><option value="primary">蓝</option><option value="success">绿</option><option value="warning">橙</option><option value="danger">红</option><option value="info">青</option><option value="secondary">灰</option><option value="purple">紫</option></select></div>
+            <div class="col-md-12"><label class="form-label">图标（bootstrap-icons 类名）</label><input class="form-control" id="spot-icon" value="bi-geo-alt" /></div>
+            <div class="col-md-12"><label class="form-label">描述</label><textarea class="form-control" id="spot-desc" rows="2"></textarea></div>
+            <div class="col-md-12"><label class="form-label">标签 <span class="text-danger">*</span></label><div class="d-flex flex-wrap gap-3" id="spot-tag-options"></div></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">保存</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 路线模板编辑弹窗 -->
+<div class="modal fade" id="template-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="template-modal-title">新增路线模板</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <form id="template-form">
+        <div class="modal-body">
+          <div class="alert alert-danger d-none" id="template-alert"></div>
+          <div class="row g-3">
+            <div class="col-md-8"><label class="form-label">模板名称 <span class="text-danger">*</span></label><input class="form-control" id="tpl-name" /></div>
+            <div class="col-md-4"><label class="form-label">游玩天数</label><input class="form-control" id="tpl-days" type="number" value="2" /></div>
+            <div class="col-md-6"><label class="form-label">策略</label><select class="form-select" id="tpl-strategy"><option value="deep">深度体验</option><option value="relaxed">轻松省心</option><option value="budget">省钱性价比</option></select></div>
+            <div class="col-md-12"><label class="form-label">说明</label><textarea class="form-control" id="tpl-desc" rows="2"></textarea></div>
+            <div class="col-md-12"><label class="form-label">关联标签 <span class="text-danger">*</span></label><div class="d-flex flex-wrap gap-3" id="tpl-tag-options"></div></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button type="submit" class="btn btn-primary">保存</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<xq-include file="/partials/footer.html"></xq-include>

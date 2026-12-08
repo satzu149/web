@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><?=$title?></title>
+  <!-- 第三方样式（bootstrap / bootstrap-icons）已统一在 src/ts/main.ts 里 import，
+       由 Vite 打包并按 base:'./' 自动注入各页面的相对路径 <link>，兼容 http(s) 与 file://。 -->
+</head>
+<body class="<?=$docClass?>">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="/index.html"><i class="bi bi-signpost-split me-1"></i>旅途推荐</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navmenu">
+        <ul class="navbar-nav ms-auto" id="main-nav">
+          <li class="nav-item"><a class="nav-link" href="/index.html">首页</a></li>
+          <li class="nav-item"><a class="nav-link" href="/pages/questionnaire/index.html">偏好问卷</a></li>
+          <li class="nav-item"><a class="nav-link" href="/pages/spots/index.html">景点浏览</a></li>
+          <li class="nav-item"><a class="nav-link" href="/pages/routes/index.html">智能路线</a></li>
+          <li class="nav-item"><a class="nav-link" href="/pages/favorites/index.html">路线收藏</a></li>
+          <li class="nav-item"><a class="nav-link" href="/pages/admin/index.html">管理后台</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>

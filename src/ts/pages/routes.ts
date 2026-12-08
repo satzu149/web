@@ -1,0 +1,141 @@
+/**
+ * 智能路线页：生成三条策略路线、行程展示、收藏
+ */
+import $ from 'jquery'
+import type { Route, DayPlan, Profile } from '../types'
+import { storage } from '../storage'
+import { getLatestProfile, getTagRanking } from '../profile'
+import { generateRoutes, getStrategyDesc } from '../recommend'
+
+let currentRoutes: Route[] = []
+let profile: Profile | null = null
+
+export function initRoutes(): void {
+  profile = getLatestProfile(storage.getProfiles())
+
+  if (!profile) {
+    $('#no-profile').removeClass('d-none')
+    $('#route-content').addClass('d-none')
+    return
+  }
+
+  // 展示画像摘要
+  const ranking = getTagRanking(profile)
+  $('#profile-summary').html(`
+    <div class="row g-2 align-items-center">
+      <div class="col-md-3"><span class="text-muted small">出游人</span><div class="fw-semibold">${profile.name}</div></div>
+      <div class="col-md-3"><span class="text-muted small">游玩天数</span><div class="fw-semibold">${profile.days} 天</div></div>
+      <div class="col-md-3"><span class="text-muted small">预算</span><div class="fw-semibold text-danger">¥${profile.budget}</div></div>
+      <div class="col-md-3"><span class="text-muted small">节奏</span><div class="fw-semibold">${paceLabel(profile.pace)}</div></div>
+    </div>
+    <div class="mt-2">${ranking.map((t) => `<span class="badge bg-primary-subtle text-primary-emphasis rounded-pill me-2 mb-1">${t.name} ×${t.weight}</span>`).join('')}</div>
+  `)
+
+  // 生成按钮
+  $('#generate-btn').on('click', function () {
+    const $btn = $(this)
+    $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>规划中…')
+    $('#route-results').fadeOut(150)
+
+    setTimeout(() => {
+      currentRoutes = generateRoutes(profile!, storage.getSpots())
+      storage.saveRoutes(currentRoutes)
+      renderResults()
+      $btn.prop('disabled', false).html('<i class="bi bi-magic me-1"></i>重新生成路线')
+      $('#route-results').fadeIn(250)
+      $('#route-results')[0]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 500)
+  })
+
+  // 自动首次生成
+  $('#generate-btn').trigger('click')
+}
+
+/** 渲染三条路线结果 */
+function renderResults(): void {
+  const $container = $('#route-results')
+  $container.html(
+    currentRoutes
+      .map((route, index) => {
+        const strategyClass = ['primary', 'success', 'warning'][index]
+        const strategyIcon = ['bi-stars', 'bi-emoji-smile', 'bi-piggy-bank'][index]
+        const favorited = storage.isFavorited(route.id)
+        return `<div class="card shadow-sm mb-4 route-card border-${strategyClass}">
+          <div class="card-header bg-${strategyClass}-subtle d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="text-${strategyClass} fs-5"><i class="bi ${strategyIcon}"></i></span>
+              <div>
+                <h5 class="mb-0">${route.name}</h5>
+                <small class="text-muted">${getStrategyDesc(route.strategy)}</small>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <span class="badge bg-${strategyClass} rounded-pill px-3 py-2">匹配度 ${route.matchScore}%</span>
+              <button class="btn btn-sm ${favorited ? 'btn-warning' : 'btn-outline-warning'} btn-favorite" data-id="${route.id}">
+                <i class="bi ${favorited ? 'bi-star-fill' : 'bi-star'}"></i> ${favorited ? '已收藏' : '收藏'}
+              </button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-3 text-center">
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">门票总额</div><div class="fw-bold text-danger">¥${route.totalCost}</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">预计里程</div><div class="fw-bold">${route.totalDistance} km</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">平均评分</div><div class="fw-bold text-warning-emphasis"><i class="bi bi-star-fill"></i> ${route.avgRating}</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">景点数量</div><div class="fw-bold">${route.days.reduce((s, d) => s + d.spots.length, 0)} 个</div></div></div>
+            </div>
+            <div class="accordion" id="accordion-${route.id}">${route.days.map((day, i) => buildDayHtml(day, i, route.id)).join('')}</div>
+          </div>
+        </div>`
+      })
+      .join(''),
+  )
+
+  // 收藏按钮事件（事件委托）
+  $(document).off('click', '.btn-favorite').on('click', '.btn-favorite', function () {
+    const id = String($(this).data('id'))
+    const route = currentRoutes.find((r) => r.id === id)
+    if (!route) return
+    if (storage.isFavorited(id)) {
+      const target = storage.getFavorites().find((f) => f.route.id === id)
+      if (target) storage.removeFavorite(target.id)
+      $(this).removeClass('btn-warning').addClass('btn-outline-warning').html('<i class="bi bi-star"></i> 收藏')
+    } else {
+      storage.addFavorite({ id: `fav_${Date.now()}`, route, createdAt: new Date().toISOString() })
+      $(this).removeClass('btn-outline-warning').addClass('btn-warning').html('<i class="bi bi-star-fill"></i> 已收藏')
+    }
+  })
+}
+
+/** 单日行程折叠面板 */
+function buildDayHtml(day: DayPlan, index: number, routeId: string): string {
+  const spotsHtml = day.spots
+    .map(
+      (spot, i) => `<div class="d-flex align-items-start gap-3 py-2 border-bottom">
+        <span class="badge bg-primary rounded-circle flex-none" style="width:28px;height:28px;line-height:28px">${i + 1}</span>
+        <div class="flex-grow-1">
+          <div class="fw-semibold"><i class="bi ${spot.icon} text-${spot.theme} me-1"></i>${spot.name}</div>
+          <div class="small text-muted">${spot.city} · ${spot.district} · 建议 ${spot.duration} 小时</div>
+        </div>
+        <span class="badge bg-danger-subtle text-danger-emphasis">¥${spot.ticket}</span>
+      </div>`,
+    )
+    .join('')
+
+  return `<div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button ${index > 0 ? 'collapsed' : ''}" type="button" data-bs-toggle="collapse"
+        data-bs-target="#day-${routeId}-${index}" aria-expanded="${index === 0}">
+        第 ${day.day} 天 <span class="ms-auto me-3 small text-muted">${day.spots.length} 个景点 · ${day.duration} 小时 · ¥${day.cost}</span>
+      </button>
+    </h2>
+    <div id="day-${routeId}-${index}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}" data-bs-parent="#accordion-${routeId}">
+      <div class="accordion-body">${spotsHtml}
+        <div class="mt-2 small text-muted"><i class="bi bi-signpost-split me-1"></i>当日行程约 ${day.distance} km</div>
+      </div>
+    </div>
+  </div>`
+}
+
+function paceLabel(pace: Profile['pace']): string {
+  return pace === 'relaxed' ? '轻松' : pace === 'intense' ? '紧凑' : '适中'
+}
