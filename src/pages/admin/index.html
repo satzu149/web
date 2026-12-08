@@ -13,6 +13,7 @@
     <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-target="#pane-spots" data-bs-toggle="tab" role="tab"><i class="bi bi-geo-alt me-1"></i>景点维护</button></li>
     <li class="nav-item" role="presentation"><button class="nav-link" data-bs-target="#pane-templates" data-bs-toggle="tab" role="tab"><i class="bi bi-map me-1"></i>路线模板管理</button></li>
     <li class="nav-item" role="presentation"><button class="nav-link" data-bs-target="#pane-stats" data-bs-toggle="tab" role="tab"><i class="bi bi-bar-chart me-1"></i>偏好统计</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link" data-bs-target="#pane-backup" data-bs-toggle="tab" role="tab"><i class="bi bi-database me-1"></i>数据备份</button></li>
   </ul>
 
   <div class="tab-content border border-top-0 p-4 bg-white">
@@ -69,6 +70,49 @@
           <div class="card shadow-sm h-100"><div class="card-header bg-white"><h6 class="mb-0">最近问卷</h6></div><div class="card-body table-responsive">
             <table class="table table-sm table-striped align-middle"><thead><tr><th>称呼</th><th>天数</th><th>预算</th><th>主要偏好</th><th>日期</th></tr></thead><tbody id="recent-profiles"></tbody></table>
           </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 数据备份（XML 持久化） -->
+    <div class="tab-pane fade" id="pane-backup" role="tabpanel">
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+              <h6 class="mb-0"><i class="bi bi-filetype-xml me-1"></i>XML 数据文件</h6>
+              <span class="badge bg-secondary" id="store-status">检测中…</span>
+            </div>
+            <div class="card-body">
+              <p class="small text-muted mb-3">
+                账号、画像、路线、收藏都会写入项目根目录的 <code>data/store.xml</code>。
+                与 localStorage 不同，它不绑定端口和浏览器：换端口、换浏览器、清缓存后数据依然在。
+              </p>
+              <div class="row g-2 mb-3 text-center">
+                <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">用户</div><div class="fw-bold" id="store-users">0</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">景点</div><div class="fw-bold" id="store-spots">0</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">画像</div><div class="fw-bold" id="store-profiles">0</div></div></div>
+                <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">收藏</div><div class="fw-bold" id="store-favorites">0</div></div></div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-sm btn-primary" id="btn-store-save"><i class="bi bi-cloud-arrow-up me-1"></i>立即保存到文件</button>
+                <button class="btn btn-sm btn-outline-primary" id="btn-store-export"><i class="bi bi-download me-1"></i>导出 XML</button>
+                <button class="btn btn-sm btn-outline-secondary" id="btn-store-import"><i class="bi bi-upload me-1"></i>从 XML 导入</button>
+                <input type="file" id="store-import-file" accept=".xml,application/xml,text/xml" class="d-none" />
+              </div>
+              <div class="alert alert-light border py-2 px-3 small mt-3 mb-0" id="store-hint">
+                <i class="bi bi-info-circle me-1"></i>正在检测持久化服务…
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card shadow-sm h-100">
+            <div class="card-header bg-white"><h6 class="mb-0"><i class="bi bi-file-earmark-code me-1"></i>XML 预览</h6></div>
+            <div class="card-body p-0">
+              <pre class="m-0 p-3 small text-muted xq-code-block" id="store-preview" style="max-height: 320px; overflow: auto;">加载中…</pre>
+            </div>
+          </div>
         </div>
       </div>
     </div>

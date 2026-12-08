@@ -113,9 +113,21 @@ main {
   --bs-btn-focus-shadow-rgb: 111, 139, 216;
 }
 
+// 内容列必须允许收缩：Bootstrap 的 .col 默认 min-width:auto，
+// 页内一旦出现超宽内容（长 XML 代码块、宽表格），列会按内容最小宽度撑开，
+// 与侧边栏相加超过视口宽度后整列换行掉到侧栏下方，表现为「内容跑到侧边栏下面」。
+.app-content {
+  min-width: 0;
+}
+
+// XML 预览等代码块：长行折行显示，不撑破布局
+.xq-code-block {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
 // 左侧导航的品牌定制：仅微调配色与圆角，布局仍由 Bootstrap 工具类负责
-.app-sidebar {
-  .navbar-brand {
+.app-sidebar {  .navbar-brand {
     color: var(--bs-primary-text-emphasis);
   }
 

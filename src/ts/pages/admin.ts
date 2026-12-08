@@ -8,6 +8,7 @@ import { TAGS, DEFAULT_SPOTS } from '../mockData'
 import { storage, uid } from '../storage'
 import { getTagRanking } from '../profile'
 import { barChart, donutChart, type ChartDatum } from '../charts'
+import { currentSource, isPersistenceAvailable, dumpStoreXml, restoreStoreXml, flushNow } from '../xmlStore'
 
 const DEFAULT_SPOT_COUNT = DEFAULT_SPOTS.length
 
@@ -91,6 +92,107 @@ export function initAdmin(): void {
   // —— 统计 tab 切换时重绘（点击 / hash 路由两种方式） ——
   $('button[data-bs-target="#pane-stats"]').on('click', renderStats)
   window.addEventListener('hashchange-stats', renderStats)
+
+  // —— 数据备份 ——
+  initDataBackup()
+}
+
+/* ========== 数据备份（XML 持久化） ========== */
+
+function initDataBackup(): void {
+  renderStoreInfo()
+
+  $('button[data-bs-target="#pane-backup"]').on('click', renderStoreInfo)
+  window.addEventListener('hashchange-backup', renderStoreInfo)
+
+  // 立即保存：跳过防抖，直接把当前数据写进 data/store.xml
+  $('#btn-store-save').on('click', async function () {
+    const $btn = $(this)
+    $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>写入中…')
+    const ok = await flushNow()
+    $btn.prop('disabled', false).html('<i class="bi bi-cloud-arrow-up me-1"></i>立即保存到文件')
+    $('#store-hint')
+      .removeClass('alert-light alert-success alert-warning')
+      .addClass(ok ? 'alert-success' : 'alert-warning')
+      .html(
+        ok
+          ? '<i class="bi bi-check-circle me-1"></i>已写入 <code>data/store.xml</code>。'
+          : '<i class="bi bi-exclamation-triangle me-1"></i>写入失败：未检测到持久化服务，请用「导出 XML」保存备份。',
+      )
+    // 稍后再刷新统计，避免把刚显示的写入结果立刻覆盖掉
+    setTimeout(renderStoreInfo, 2500)
+  })
+
+  // 导出：浏览器下载一份 XML
+  $('#btn-store-export').on('click', () => {
+    const xml = dumpStoreXml()
+    const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `travel-store-${new Date().toISOString().slice(0, 10)}.xml`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  })
+
+  // 导入：读取本地 XML 覆盖当前数据，并同步到文件
+  $('#btn-store-import').on('click', () => $('#store-import-file').trigger('click'))
+  $('#store-import-file').on('change', function (this: HTMLInputElement) {
+    const file = this.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = async () => {
+      const text = String(reader.result ?? '')
+      if (!text.includes('<travel-store')) {
+        alert('导入失败：这不是本系统的 XML 数据文件。')
+        return
+      }
+      if (!confirm('导入会覆盖当前的账号、画像、路线与收藏，确定继续吗？')) return
+      if (!restoreStoreXml(text)) {
+        alert('导入失败：XML 内容无法解析。')
+        return
+      }
+      await flushNow()
+      location.reload()
+    }
+    reader.readAsText(file, 'utf-8')
+    this.value = ''
+  })
+}
+
+/** 刷新备份面板的状态、统计与 XML 预览 */
+function renderStoreInfo(): void {
+  const users = storage.getUsers()
+  const spotCount = storage.getSpots().length
+  const profiles = storage.getProfiles()
+  const favorites = storage.getFavorites()
+
+  $('#store-users').text(users.length)
+  $('#store-spots').text(spotCount)
+  $('#store-profiles').text(profiles.length)
+  $('#store-favorites').text(favorites.length)
+
+  const $status = $('#store-status')
+  $status.removeClass('bg-secondary bg-success bg-warning text-dark')
+  if (isPersistenceAvailable()) {
+    $status.addClass('bg-success').text(currentSource() === 'server' ? '已连接 XML 文件' : '已写入本地文件')
+    $('#store-hint')
+      .removeClass('alert-warning alert-light alert-success')
+      .addClass('alert-light border')
+      .html('<i class="bi bi-check-circle me-1"></i>数据来源：项目根目录 <code>data/store.xml</code>，每次修改自动写入，换端口或换浏览器都不会丢。')
+  } else {
+    $status.addClass('bg-warning text-dark').text('仅浏览器本地')
+    $('#store-hint')
+      .removeClass('alert-light border alert-success')
+      .addClass('alert-warning')
+      .html('<i class="bi bi-exclamation-triangle me-1"></i>当前没有持久化服务（静态部署或 file:// 打开），数据只在该浏览器内。请用「导出 XML」备份。')
+  }
+
+  const lines = dumpStoreXml().split('\n')
+  const head = lines.slice(0, 22).join('\n')
+  $('#store-preview').text(lines.length > 22 ? `${head}\n… 共 ${lines.length} 行` : head)
 }
 
 /* ========== 景点维护 ========== */

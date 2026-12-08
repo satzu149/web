@@ -242,6 +242,90 @@ const stripCrossorigin = {
   },
 }
 
+// XML 数据持久化：把整份前端数据落盘到仓库根的 data/store.xml
+//
+// 背景：localStorage 隶属于「域名 + 端口 + 浏览器」三者，dev server 端口从 5173 变成 5174、
+// 换浏览器或清一次缓存，注册账号与收藏就全部消失。改为文件存储后，任何入口读的都是同一份数据。
+// dev 与 preview 服务器都挂 /api/store：
+//   GET  → 返回 XML（文件不存在返回 404，前端据此做首次迁移）
+//   POST → 校验后写盘
+// 纯静态部署（file:// 或静态托管）没有该接口，前端会自动降级为 localStorage + XML 导出/导入。
+const XML_DATA_DIR = resolve(__dirname, 'data')
+const XML_DATA_FILE = resolve(XML_DATA_DIR, 'store.xml')
+const XML_MAX_BYTES = 8 * 1024 * 1024
+
+function localXmlStore() {
+  const readBody = (req) =>
+    new Promise((resolveBody, rejectBody) => {
+      const chunks = []
+      let size = 0
+      req.on('data', (chunk) => {
+        size += chunk.length
+        if (size > XML_MAX_BYTES) {
+          rejectBody(new Error('XML_TOO_LARGE'))
+          req.destroy()
+          return
+        }
+        chunks.push(chunk)
+      })
+      req.on('end', () => resolveBody(Buffer.concat(chunks).toString('utf8')))
+      req.on('error', rejectBody)
+    })
+
+  const handler = async (req, res, next) => {
+    const pathname = (req.url || '').split('?')[0]
+    if (pathname !== '/api/store') return next()
+
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      if (!existsSync(XML_DATA_FILE)) {
+        res.statusCode = 404
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+        res.end('no store file')
+        return
+      }
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store')
+      res.end(readFileSync(XML_DATA_FILE, 'utf8'))
+      return
+    }
+
+    if (req.method === 'POST') {
+      try {
+        const body = await readBody(req)
+        // 只接受本项目的格式，避免任意文件被写进来
+        if (!body.includes('<travel-store') || !body.includes('</travel-store>')) {
+          res.statusCode = 400
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.end(JSON.stringify({ ok: false, error: 'INVALID_XML' }))
+          return
+        }
+        mkdirSync(XML_DATA_DIR, { recursive: true })
+        writeFileSync(XML_DATA_FILE, body, 'utf8')
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ ok: true, bytes: Buffer.byteLength(body), file: XML_DATA_FILE }))
+      } catch {
+        res.statusCode = 400
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.end(JSON.stringify({ ok: false, error: 'WRITE_FAILED' }))
+      }
+      return
+    }
+
+    next()
+  }
+
+  return {
+    name: 'local-xml-store',
+    configureServer(server) {
+      server.middlewares.use(handler)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler)
+    },
+  }
+}
+
 export default defineConfig({
   // 源码根目录（vite-plugin-xq-multi-input 内部用 path.join(process.cwd(), root) 拼接，
   // 因此 root 必须是相对路径；设为 'src' 即把 src/ 作为源码根，html/ 产物生成在 src 同级）
@@ -265,6 +349,7 @@ export default defineConfig({
     bootstrapClassic(),
     deckClassic(),
     stripCrossorigin,
+    localXmlStore(),
   ],
   build: {
     outDir: '../html',

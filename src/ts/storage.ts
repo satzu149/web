@@ -17,6 +17,14 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
+/** 数据写入后的回调（由 xmlStore 注入，用于把变更同步到 XML 文件） */
+let afterWrite: (() => void) | null = null
+
+/** 注册写入钩子：每次 localStorage 变更后触发，用于回写 data/store.xml */
+export function onStorageWrite(fn: () => void): void {
+  afterWrite = fn
+}
+
 /** 写入本地存储 */
 function write<T>(key: string, value: T): void {
   try {
@@ -24,6 +32,7 @@ function write<T>(key: string, value: T): void {
   } catch (err) {
     console.warn('[storage] 写入失败', key, err)
   }
+  afterWrite?.()
 }
 
 /** 生成唯一 ID */
@@ -133,6 +142,9 @@ export const storage = {
   },
   setCurrentUser(user: User | null): void {
     if (user) write(STORAGE_KEYS.CURRENT_USER, user)
-    else localStorage.removeItem(STORAGE_KEYS.CURRENT_USER)
+    else {
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER)
+      afterWrite?.()
+    }
   },
 }

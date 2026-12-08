@@ -13,10 +13,50 @@ npm run build    # 构建所有页面到 html/
 npm run pdf      # 合并 html/ 下所有页面，导出 prototype.pdf
 ```
 
+开发服务器默认在 <http://localhost:5173/>，打开即是**登录 / 注册页**；注册一个账号后会自动跳到首页。
+
+### 配置高德地图（可选，但地图功能需要）
+
+地图 key 通过环境变量注入，`.env.local` 已被 `.gitignore` 忽略，不会进仓库：
+
+```bash
+cp .env.example .env.local
+```
+
+然后在 `.env.local` 里填入自己的高德「Web端(JS API)」凭据：
+
+```
+VITE_AMAP_KEY=你的Key
+VITE_AMAP_SECURITY_CODE=你的安全密钥
+```
+
+申请步骤见 `.env.example` 里的注释。**改完必须重启 `npm run dev`**（Vite 只在启动时读取环境变量）。
+未配置时景点页与路线页会显示「地图未配置」的降级提示，其余功能不受影响。
+
 > 首次使用 `npm run pdf` 前需安装一次浏览器内核：
 > ```bash
 > npx playwright install chromium
 > ```
+
+### 数据说明（XML 文件持久化）
+
+账号、画像、景点、路线、收藏会同时写入两处：
+
+| 存储位置 | 作用 |
+| --- | --- |
+| `data/store.xml` | **唯一事实来源**。由 Vite 插件提供的 `/api/store` 接口读写，`npm run dev` / `npm run preview` 期间生效 |
+| 浏览器 `localStorage` | 运行时缓存，保证页面读取是同步的；每次修改会防抖回写到 XML |
+
+因此**换端口（5173→5174）、换浏览器、清缓存都不会丢数据**——启动时会先拉取 `data/store.xml` 回填。
+`data/*.xml` 已加入 `.gitignore`，个人账号数据不会进公开仓库。
+
+管理后台 →「数据备份」页签可以：
+- 查看当前持久化状态与各类数据条数；
+- 「立即保存到文件」强制落盘；
+- 「导出 XML」下载备份、「从 XML 导入」还原（在无服务端的静态环境下也能用）。
+
+> 用 `file://` 直接打开构建产物、或部署到纯静态主机时没有 `/api/store` 接口，
+> 系统会自动降级为纯 localStorage，此时请用后台的导出/导入功能备份数据。
 
 ## 命令一览
 
@@ -24,6 +64,7 @@ npm run pdf      # 合并 html/ 下所有页面，导出 prototype.pdf
 | --- | --- |
 | `npm run dev` | 启动 Vite 开发服务器 |
 | `npm run build` | 构建全部 HTML 页面到 `html/` |
+| `npm run typecheck` | TypeScript 类型检查（无输出即通过） |
 | `npm run banner` / `build:full` | 构建并生成版权信息头（xq-banner） |
 | `npm run preview` | 预览构建产物 |
 | `npm run pdf` | 按 `vite.config.mjs` 入口注册顺序把所有页面合并导出为 `prototype.pdf` |

@@ -82,11 +82,12 @@ function escapeHtml(text: string): string {
 
 /** 后台 Tab 与 Hash 路由同步 */
 function setupAdminTabs(): void {
-  const validTabs = ['spots', 'templates', 'stats']
+  const validTabs = ['spots', 'templates', 'stats', 'backup']
   const tabMap: Record<string, string> = {
     spots: '#pane-spots',
     templates: '#pane-templates',
     stats: '#pane-stats',
+    backup: '#pane-backup',
   }
 
   createRouter(
@@ -100,6 +101,11 @@ function setupAdminTabs(): void {
         activateTab(hash)
         // 触发统计图表重绘
         window.dispatchEvent(new Event('hashchange-stats'))
+      },
+      backup: (hash) => {
+        activateTab(hash)
+        // 触发备份面板刷新
+        window.dispatchEvent(new Event('hashchange-backup'))
       },
     },
     'spots',
