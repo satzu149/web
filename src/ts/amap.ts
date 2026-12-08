@@ -1,0 +1,336 @@
+/**
+ * 高德地图（AMap）加载与渲染封装
+ *
+ * 【重要】API key 配置说明：
+ * 1. 复制 .env.example 为 .env.local，填入高德开放平台申请的 key 与安全密钥
+ * 2. key 通过 Vite 环境变量注入（.env.local 已 gitignore，不会进入公开仓库）
+ * 3. 未配置环境变量时会显示友好降级提示，其余功能不受影响
+ *
+ * 合规说明：
+ * - 使用 GCJ-02 坐标系（高德地图标准）
+ * - 仅做景点位置展示与行程轨迹可视化，不涉及订票/交易/个人位置采集
+ * - key 由使用者自行申请，务必在高德后台配置 Referer 白名单防止被盗用
+ */
+
+import type { Spot, Route } from './types'
+
+/**
+ * 从 Vite 环境变量读取（必须用 import.meta.env.XXX 静态写法，Vite 才能在构建时替换）
+ * 类型声明见 src/vite-env.d.ts
+ */
+const PLACEHOLDER = '请到高德开放平台(console.amap.com)自行申请 Web端JS API key 并替换此占位符'
+const AMAP_KEY = import.meta.env.VITE_AMAP_KEY?.trim() || PLACEHOLDER
+/** 安全密钥可为空：部分旧 key 未启用安全密钥，此时不应设置 _AMapSecurityConfig */
+const AMAP_SECURITY_CODE = import.meta.env.VITE_AMAP_SECURITY_CODE?.trim() || ''
+
+/** 高德 JS API 版本 */
+const AMAP_JS_URL = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(AMAP_KEY)
+
+/** 全局 AMap 类型声明（避免引入 @types，SDK 运行时从 CDN 加载） */
+declare global {
+  interface Window {
+    AMap?: AmapNamespace
+    _AMapSecurityConfig?: { securityJsCode: string }
+  }
+}
+
+/** 高德地图 SDK 的最小化类型定义 */
+interface AmapNamespace {
+  Map: new (el: HTMLElement, options: Record<string, unknown>) => AmapMap
+  Marker: new (options: Record<string, unknown>) => unknown
+  Polyline: new (options: Record<string, unknown>) => AmapOverlay
+  InfoWindow: new (options: Record<string, unknown>) => AmapInfoWindow
+  MarkerClusterer?: new (map: AmapMap, markers: unknown[], options?: Record<string, unknown>) => unknown
+  Bounds: new (southWest: [number, number], northEast: [number, number]) => unknown
+}
+
+interface AmapMap {
+  add: (obj: unknown) => void
+  remove: (obj: unknown) => void
+  clearMap: () => void
+  // 高德 JS API 2.0：setFitView(overlays, immediately, avoid, maxZoom)
+  // avoid 为 [左, 上, 右, 下] 的像素边距数组（1.x 才是对象）
+  setFitView: (overlays?: unknown[], immediately?: boolean, avoid?: number[], maxZoom?: number) => void
+  /** 按经纬度包围盒定位视野，比 setFitView 更可靠 */
+  setBounds?: (bounds: unknown, immediately?: boolean, avoid?: number[]) => void
+  setZoom: (zoom: number) => void
+  resize?: () => void
+  on?: (event: string, cb: () => void) => void
+  destroy?: () => void
+}
+
+/** 广州市中心（GCJ-02） */
+const MAP_CENTER: [number, number] = [113.2644, 23.1291]
+
+/**
+ * 每个容器只创建一次地图实例。
+ * 之前每次刷新列表都 new AMap.Map，旧实例只 clearMap 没有销毁，
+ * 多个地图容器叠加在同一个 div 里，导致底图灰白、视野错乱、标记挤成一团。
+ */
+const mapCache = new WeakMap<HTMLElement, AmapMap>()
+
+/**
+ * 每次渲染都销毁旧实例并重建。
+ * 实测同一实例在 clearMap/remove 后再次 add 会偶发 `Pixel(NaN, NaN)`，
+ * 重建能保证投影与覆盖物状态干净；容器内的旧 DOM 也一并清空。
+ */
+function createMap(AMap: AmapNamespace, container: HTMLElement): AmapMap {
+  const previous = mapCache.get(container)
+  if (previous) {
+    try {
+      previous.destroy?.()
+    } catch {
+      /* 实例已失效时忽略 */
+    }
+    mapCache.delete(container)
+    container.innerHTML = ''
+  }
+  const map = new AMap.Map(container, {
+    zoom: 11,
+    center: MAP_CENTER,
+    viewMode: '2D',
+  })
+  mapCache.set(container, map)
+  return map
+}
+
+/**
+ * 等待地图首帧就绪（DOM 与投影计算完成）后再添加覆盖物。
+ * 若在投影未就绪时 add，高德计算标记像素坐标会得到 NaN，抛
+ * `Invalid Object: Pixel(NaN, NaN)`，导致整个地图渲染失败。
+ */
+function waitForMapReady(map: AmapMap, container: HTMLElement): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let settled = false
+    const done = (): void => {
+      if (settled) return
+      settled = true
+      resolve()
+    }
+    map.on?.('complete', done)
+    // 实测高德 2.0 在容器尺寸就绪后仍需约半秒完成投影初始化，
+    // 过早 add 会算出 NaN 像素；这里以 600ms 兜底，complete 提前触发则更早。
+    const start = Date.now()
+    const tick = (): void => {
+      if (settled) return
+      if (container.offsetWidth > 0 && container.offsetHeight > 0 && Date.now() - start >= 600) {
+        done()
+        return
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    // 兜底：complete 与轮询都未触发时不至于永久等待
+    setTimeout(done, 1500)
+  })
+}
+
+/**
+ * 等容器具备真实尺寸后再自适应视野。
+ * 若在布局完成前调用，高德会按 0 尺寸计算，表现为底图不显示、标记集中在一小块。
+ */
+function fitViewWhenReady(
+  map: AmapMap,
+  container: HTMLElement,
+  spots: Spot[],
+  tries = 0,
+): void {
+  if (!spots.length) return
+  if (container.offsetWidth > 0 && container.offsetHeight > 0) {
+    requestAnimationFrame(() => {
+      const lngs = spots.map((s) => s.lng)
+      const lats = spots.map((s) => s.lat)
+      const minLng = Math.min(...lngs)
+      const maxLng = Math.max(...lngs)
+      const minLat = Math.min(...lats)
+      const maxLat = Math.max(...lats)
+      const AMap = window.AMap
+      if (!AMap) return
+      // setFitView 对数组坐标的标记经常算不出边界，直接用经纬度包围盒更稳
+      const bounds = new AMap.Bounds([minLng, minLat], [maxLng, maxLat])
+      if (map.setBounds) {
+        map.setBounds(bounds, true, [60, 60, 60, 60])
+      } else {
+        map.setFitView(undefined, true)
+      }
+    })
+    return
+  }
+  if (tries >= 30) return
+  requestAnimationFrame(() => fitViewWhenReady(map, container, spots, tries + 1))
+}
+
+interface AmapOverlay {
+  setMap: (map: AmapMap | null) => void
+}
+
+interface AmapInfoWindow {
+  open: (map: AmapMap, position: unknown) => void
+  close: () => void
+  setContent: (content: string) => void
+}
+
+let loadPromise: Promise<AmapNamespace> | null = null
+
+/** 是否已配置真实 key（占位符未替换时为 false） */
+export function isMapConfigured(): boolean {
+  return !AMAP_KEY.startsWith('请到')
+}
+
+/**
+ * 加载高德地图 SDK（单例，重复调用复用同一 Promise）
+ */
+export function loadAMap(): Promise<AmapNamespace> {
+  if (window.AMap) return Promise.resolve(window.AMap)
+  if (loadPromise) return loadPromise
+
+  loadPromise = new Promise<AmapNamespace>((resolve, reject) => {
+    if (!isMapConfigured()) {
+      reject(new Error('MAP_KEY_NOT_CONFIGURED'))
+      return
+    }
+    // 安全密钥：仅当配置了有效值时才设置（无安全密钥的 key 设置占位符反而会导致 INVALID_USER_SCODE）
+    if (AMAP_SECURITY_CODE) {
+      window._AMapSecurityConfig = { securityJsCode: AMAP_SECURITY_CODE }
+    }
+    const script = document.createElement('script')
+    script.src = AMAP_JS_URL
+    script.async = true
+    script.onload = () => {
+      if (window.AMap) resolve(window.AMap)
+      else reject(new Error('AMap SDK 加载失败'))
+    }
+    script.onerror = () => reject(new Error('AMap SDK 网络加载失败，请检查网络与 key 配置'))
+    document.head.appendChild(script)
+  })
+  return loadPromise
+}
+
+/** 生成景点标记（带编号与配色） */
+function makeMarker(AMap: AmapNamespace, spot: Spot, index: number): unknown {
+  const color = ['#7c6cf0', '#5a9bf0', '#fd7e14'][index % 3]
+  return new AMap.Marker({
+    position: [spot.lng, spot.lat],
+    title: spot.name,
+    label: {
+      content: `<div style="background:${color};color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;font-size:12px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.3)">${index + 1}</div>`,
+      direction: 'top',
+    },
+  })
+}
+
+/** 在容器中渲染景点散点地图；返回清理函数 */
+export async function renderSpotMap(
+  container: HTMLElement,
+  spots: Spot[],
+  onMarkerClick?: (spot: Spot) => void,
+): Promise<() => void> {
+  const AMap = await loadAMap()
+  const map = createMap(AMap, container)
+  await waitForMapReady(map, container)
+
+  const infoWindow = new AMap.InfoWindow({
+    isCustom: false,
+    offset: [0, -24],
+  })
+
+  const markers: unknown[] = []
+  spots.forEach((spot, i) => {
+    const marker = makeMarker(AMap, spot, i)
+    marker && markers.push(marker)
+    ;(marker as { on?: (e: string, cb: () => void) => void })?.on?.('click', () => {
+      const content = `<div style="padding:8px 12px;min-width:180px">
+        <strong style="font-size:14px">${spot.name}</strong><br/>
+        <span style="color:#888;font-size:12px">${spot.city} · ${spot.district} · ${spot.address}</span><br/>
+        <span style="color:#dc3545;font-weight:bold">¥${spot.ticket}</span>
+        <span style="color:#888;font-size:12px"> · ${spot.duration}小时 · ★${spot.rating}</span>
+      </div>`
+      infoWindow.setContent?.(content)
+      infoWindow.open(map, [spot.lng, spot.lat])
+      onMarkerClick?.(spot)
+    })
+  })
+
+  map.add(markers)
+  fitViewWhenReady(map, container, spots)
+
+  // 地图实例由 createMap 统一销毁，这里只需关闭信息窗
+  return () => {
+    infoWindow.close()
+  }
+}
+
+/** 每日行程轨迹配色（与页面主题一致，供地图与图例共用） */
+export const DAY_COLORS = ['#7c6cf0', '#5a9bf0', '#fd7e14', '#6f42c1', '#dc3545']
+
+/** 在容器中渲染路线的每日行程轨迹（不同天不同颜色） */
+export async function renderRouteMap(container: HTMLElement, route: Route): Promise<() => void> {
+  const AMap = await loadAMap()
+  const map = createMap(AMap, container)
+  await waitForMapReady(map, container)
+
+  const infoWindow = new AMap.InfoWindow({ isCustom: false, offset: [0, -24] })
+  const overlays: unknown[] = []
+
+  route.days.forEach((day, dayIndex) => {
+    const color = DAY_COLORS[dayIndex % DAY_COLORS.length]
+    const path: unknown[] = []
+
+    day.spots.forEach((spot, spotIndex) => {
+      const marker = makeMarker(AMap, spot, spotIndex)
+      ;(marker as { on?: (e: string, cb: () => void) => void })?.on?.('click', () => {
+        const content = `<div style="padding:8px 12px;min-width:170px">
+          <strong>第${day.day}天 · ${spot.name}</strong><br/>
+          <span style="color:#888;font-size:12px">${spot.address}</span><br/>
+          <span style="color:#dc3545">¥${spot.ticket}</span> · ${spot.duration}小时
+        </div>`
+        infoWindow.setContent?.(content)
+        infoWindow.open(map, [spot.lng, spot.lat])
+      })
+      overlays.push(marker)
+      path.push([spot.lng, spot.lat])
+    })
+
+    if (path.length > 1) {
+      const polyline = new AMap.Polyline({
+        path,
+        strokeColor: color,
+        strokeWeight: 5,
+        strokeOpacity: 0.85,
+        strokeStyle: 'solid',
+        lineJoin: 'round',
+      })
+      overlays.push(polyline)
+    }
+  })
+
+  map.add(overlays)
+  fitViewWhenReady(map, container, route.days.flatMap((day) => day.spots))
+
+  return () => {
+    infoWindow.close()
+  }
+}
+
+/** 渲染失败时清除实例缓存，允许下次重新创建（避免复用已被清空 DOM 的地图） */
+export function resetMap(container: HTMLElement): void {
+  const map = mapCache.get(container)
+  mapCache.delete(container)
+  try {
+    map?.destroy?.()
+  } catch {
+    /* 实例已失效时忽略 */
+  }
+}
+
+/** 地图不可用时的友好提示 HTML */
+export function mapUnavailableHtml(reason?: string): string {
+  const msg = reason === 'MAP_KEY_NOT_CONFIGURED'
+    ? '地图功能需要在 <code>src/ts/amap.ts</code> 中配置高德地图 API key（Web端 JS API）。'
+    : '地图加载失败，请检查网络连接与高德地图 key 配置。'
+  return `<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center p-4 bg-light rounded">
+    <i class="bi bi-map text-secondary fs-1 mb-2"></i>
+    <div class="text-muted small">${msg}</div>
+    <div class="text-muted small mt-1">景点列表与路线推荐功能不受影响，可正常使用。</div>
+  </div>`
+}

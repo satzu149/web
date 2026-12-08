@@ -2,13 +2,37 @@
 // 布局/间距/排版/颜色一律优先使用 Bootstrap 5 工具类
 
 :root {
-  --xq-accent: #0d6efd;
-  --chart-1: #0d6efd;
-  --chart-2: #198754;
-  --chart-3: #fd7e14;
-  --chart-4: #6f42c1;
-  --chart-5: #dc3545;
-  --chart-6: #0dcaf0;
+  // 品牌强调色：浅蓝紫
+  --xq-accent: #7c6cf0;
+
+  // 覆盖 Bootstrap 5.3 的语义色变量，使 btn-primary / text-primary /
+  // bg-primary-subtle / 链接等组件统一变为浅蓝紫，无需改动 HTML class。
+  --bs-primary: #7c6cf0;
+  --bs-primary-rgb: 124, 108, 240;
+  --bs-primary-bg-subtle: #efedff;
+  --bs-primary-border-subtle: #d8d2ff;
+  --bs-primary-text-emphasis: #3b2f8c;
+  --bs-link-color: #6a58d9;
+  --bs-link-color-rgb: 106, 88, 217;
+  --bs-link-hover-color: #5744c2;
+  --bs-link-hover-color-rgb: 87, 68, 194;
+  --bs-body-bg: #f8f7ff;
+  --bs-tertiary-bg: #f1efff;
+  --bs-border-color: #e2ddff;
+
+  --chart-1: #7c6cf0;
+  --chart-2: #5a9bf0;
+  --chart-3: #9b87f5;
+  --chart-4: #b39ae8;
+  --chart-5: #6f8bd8;
+  --chart-6: #a89cf7;
+
+  // 次要强调色（玩法相关元素）：浅蓝，和主色紫形成层次但不冲突
+  --bs-info: #6f8bd8;
+  --bs-info-rgb: 111, 139, 216;
+  --bs-info-bg-subtle: #e8eeff;
+  --bs-info-border-subtle: #cbd8ff;
+  --bs-info-text-emphasis: #2f4a8c;
 }
 
 body {
@@ -19,10 +43,97 @@ body {
 
 main {
   flex: 1 0 auto;
+  // 入场动画：起始即为半透明（非 display:none），避免加载瞬间出现
+  // 「只剩侧边栏的空页面」错觉；transform 不参与布局，页脚不会跳动。
+  animation: xq-page-in 0.28s ease-out both;
+}
+
+@keyframes xq-page-in {
+  from {
+    opacity: 0.55;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main {
+    animation: none;
+  }
 }
 
 .xq-hero {
-  background: linear-gradient(135deg, rgba(13, 110, 253, 0.1), rgba(111, 66, 193, 0.1));
+  background: linear-gradient(135deg, rgba(124, 108, 240, 0.1), rgba(168, 150, 245, 0.16));
+}
+
+// Bootstrap 5.3 的 .btn-primary 变体使用硬编码色值而非 --bs-primary，
+// 需显式覆盖按钮局部变量，才能让主按钮也呈现浅蓝紫。
+.btn-primary {
+  --bs-btn-bg: var(--xq-accent);
+  --bs-btn-border-color: var(--xq-accent);
+  --bs-btn-hover-bg: #6b5bdd;
+  --bs-btn-hover-border-color: #6b5bdd;
+  --bs-btn-active-bg: #5b4bc8;
+  --bs-btn-active-border-color: #5b4bc8;
+  --bs-btn-disabled-bg: var(--xq-accent);
+  --bs-btn-disabled-border-color: var(--xq-accent);
+  --bs-btn-focus-shadow-rgb: 124, 108, 240;
+}
+
+// nav-pills 的激活背景色定义在 .nav-pills 自身（硬编码蓝），需同选择器覆盖
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--xq-accent);
+}
+
+// 玩法相关按钮走 info 语义色（同样是硬编码，需覆盖局部变量）
+.btn-info {
+  --bs-btn-bg: var(--bs-info);
+  --bs-btn-border-color: var(--bs-info);
+  --bs-btn-hover-bg: #5f7cc9;
+  --bs-btn-hover-border-color: #5f7cc9;
+  --bs-btn-active-bg: #4f6ab3;
+  --bs-btn-active-border-color: #4f6ab3;
+  --bs-btn-disabled-bg: var(--bs-info);
+  --bs-btn-disabled-border-color: var(--bs-info);
+  --bs-btn-focus-shadow-rgb: 111, 139, 216;
+}
+
+.btn-outline-info {
+  --bs-btn-color: var(--bs-info-text-emphasis);
+  --bs-btn-border-color: var(--bs-info-border-subtle);
+  --bs-btn-hover-bg: var(--bs-info);
+  --bs-btn-hover-border-color: var(--bs-info);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--bs-info);
+  --bs-btn-active-border-color: var(--bs-info);
+  --bs-btn-active-color: #fff;
+  --bs-btn-focus-shadow-rgb: 111, 139, 216;
+}
+
+// 左侧导航的品牌定制：仅微调配色与圆角，布局仍由 Bootstrap 工具类负责
+.app-sidebar {
+  .navbar-brand {
+    color: var(--bs-primary-text-emphasis);
+  }
+
+  .nav-link {
+    border-radius: 0.5rem;
+    color: var(--bs-body-color);
+
+    &:hover,
+    &.active {
+      color: var(--bs-primary-text-emphasis);
+      background-color: var(--bs-primary-bg-subtle);
+    }
+
+    &.active {
+      font-weight: 600;
+      background-color: var(--bs-primary-border-subtle);
+    }
+  }
 }
 
 // —— 图表样式（Bootstrap 未提供，SVG 专用） ——
@@ -73,4 +184,35 @@ main {
 
 .tag-label {
   cursor: pointer;
+}
+
+// —— 首页热门玩法入口 ——
+.play-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--bs-primary-border-subtle);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--bs-body-color);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+
+  .bi {
+    color: var(--xq-accent);
+  }
+
+  .play-chip-count {
+    font-size: 0.75rem;
+    color: #8b8b9a;
+  }
+
+  &:hover {
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    transform: translateY(-2px);
+    box-shadow: 0 0.25rem 0.75rem rgba(124, 108, 240, 0.18);
+  }
 }

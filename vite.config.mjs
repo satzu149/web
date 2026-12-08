@@ -191,6 +191,47 @@ function pptInputs() {
 // 这里在 html 生成末尾去掉 crossorigin，让 <link rel=stylesheet> 能在 file:// 下正常加载。
 // （注：type=module 的 <script> 在 file:// 下仍受 CORS 限制不会执行，
 //  所以 Bootstrap 的 JS 改由上面的 bootstrap-classic 以 classic script 注入。）
+// 开发模式下把全局样式以 <link> 注入 <head>，而不是只依赖 main.ts 的 JS import。
+// 原因：Vite dev 的 CSS 由 JS 动态插入 <style>，一旦模块脚本未执行或请求中断
+// （如 dev server 重启、网络抖动、首帧未就绪），页面会呈现完全无样式的裸 HTML，
+// 表现为「跳到另一个页面」。改为 head 中的 link 后，样式与 JS 解耦、首帧即生效。
+// 构建时不做注入，仍由 Vite 从 main.ts 提取并注入带 hash 的 <link>。
+function devCssLinks() {
+  let cfg
+  return {
+    name: 'dev-css-links',
+    configResolved(resolved) {
+      cfg = resolved
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        if (cfg.command === 'build') return html
+        const toFsUrl = (p) => '/@fs/' + p.replace(/\\/g, '/')
+        const bootstrapCss = require.resolve('bootstrap/dist/css/bootstrap.min.css')
+        const iconsCss = require.resolve('bootstrap-icons/font/bootstrap-icons.css')
+        return {
+          html,
+          tags: [
+            { tag: 'link', attrs: { rel: 'stylesheet', href: toFsUrl(bootstrapCss) }, injectTo: 'head' },
+            { tag: 'link', attrs: { rel: 'stylesheet', href: toFsUrl(iconsCss) }, injectTo: 'head' },
+            // ?direct 让 Vite 直接返回编译后的 CSS 文本，供 <link> 使用
+            { tag: 'link', attrs: { rel: 'stylesheet', href: '/scss/style.scss?direct' }, injectTo: 'head' },
+          ],
+        }
+      },
+    },
+    configureServer(server) {
+      // link 方式没有 HMR 注入，样式文件变化时整页刷新
+      server.watcher.on('change', (file) => {
+        if (file.replace(/\\/g, '/').endsWith('scss/style.scss')) {
+          server.ws.send({ type: 'full-reload' })
+        }
+      })
+    },
+  }
+}
+
 const stripCrossorigin = {
   name: 'strip-crossorigin-for-file',
   transformIndexHtml: {
@@ -205,6 +246,8 @@ export default defineConfig({
   // 源码根目录（vite-plugin-xq-multi-input 内部用 path.join(process.cwd(), root) 拼接，
   // 因此 root 必须是相对路径；设为 'src' 即把 src/ 作为源码根，html/ 产物生成在 src 同级）
   root: 'src',
+  // 环境变量从项目根读取（root 是 src/，但 .env.local 放在仓库根，需显式指定）
+  envDir: __dirname,
   // 静态资源目录：放在项目根（src 的同级），存放 favicon 等不参与打包的资源。
   // bootstrap 的 CSS 与 bootstrap-icons 由 src/ts/main.ts import 经 Vite 打包；
   // bootstrap 的 JS 由 bootstrap-classic 插件把 vendor 文件拷到这里，再以 classic script 引用。
@@ -216,6 +259,7 @@ export default defineConfig({
     open: true,
   },
   plugins: [
+    devCssLinks(),
     xqInclude(),
     xqMultiInput(),
     bootstrapClassic(),
@@ -230,14 +274,14 @@ export default defineConfig({
       // 课件课时目录由 pptInputs() 递归注册（非课件工程返回空对象）
       input: {
         index: resolve(__dirname, 'src/index.html'),
-        about: resolve(__dirname, 'src/pages/about/index.html'),
-        components: resolve(__dirname, 'src/pages/components/index.html'),
-        contact: resolve(__dirname, 'src/pages/contact/index.html'),
+        home: resolve(__dirname, 'src/pages/home/index.html'),
         questionnaire: resolve(__dirname, 'src/pages/questionnaire/index.html'),
         spots: resolve(__dirname, 'src/pages/spots/index.html'),
         routes: resolve(__dirname, 'src/pages/routes/index.html'),
         favorites: resolve(__dirname, 'src/pages/favorites/index.html'),
         admin: resolve(__dirname, 'src/pages/admin/index.html'),
+        register: resolve(__dirname, 'src/pages/register/index.html'),
+        login: resolve(__dirname, 'src/pages/login/index.html'),
         ...pptInputs(),
       },
     },

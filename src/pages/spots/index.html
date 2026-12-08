@@ -3,8 +3,8 @@
 <main class="container py-4">
   <div class="d-flex justify-content-between align-items-end mb-3">
     <div>
-      <h1 class="h3 mb-1"><i class="bi bi-geo-alt me-2"></i>模拟景点浏览</h1>
-      <p class="text-muted mb-0">按标签筛选或搜索景点，共 <strong id="spot-count" class="text-primary">0</strong> 个结果。全部为演示数据。</p>
+      <h1 class="h3 mb-1"><i class="bi bi-geo-alt me-2"></i>广州景点与玩法</h1>
+      <p class="text-muted mb-0">按偏好或玩法筛选，共 <strong id="spot-count" class="text-primary">0</strong> 个结果。景点位置来自真实地图数据。</p>
     </div>
     <a href="/pages/routes/index.html" class="btn btn-outline-primary btn-sm"><i class="bi bi-magic me-1"></i>去生成路线</a>
   </div>
@@ -12,13 +12,28 @@
   <div class="card shadow-sm mb-4">
     <div class="card-body">
       <div class="mb-3">
-        <label class="form-label small text-muted mb-1">按标签筛选</label>
+        <label class="form-label small text-muted mb-1">按偏好筛选</label>
         <div class="d-flex flex-wrap gap-2" id="filter-tags"></div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small text-muted mb-1">按玩法筛选</label>
+        <div class="d-flex flex-wrap gap-2" id="filter-plays"></div>
       </div>
       <div class="input-group" style="max-width: 420px;">
         <span class="input-group-text"><i class="bi bi-search"></i></span>
-        <input type="text" class="form-control" id="spot-search" placeholder="搜索景点名称、城市或区域…" />
+        <input type="text" class="form-control" id="spot-search" placeholder="搜索景点名称、区域或玩法…" />
       </div>
+    </div>
+  </div>
+
+  <!-- 真实地图：景点分布 -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0"><i class="bi bi-map me-2"></i>景点分布地图</h5>
+      <span class="badge bg-primary-subtle text-primary-emphasis" id="map-status">高德地图</span>
+    </div>
+    <div class="card-body p-0">
+      <div id="spot-map" style="width:100%;height:460px;"></div>
     </div>
   </div>
 

@@ -9,6 +9,10 @@ import { initSpots } from './pages/spots'
 import { initRoutes } from './pages/routes'
 import { initFavorites } from './pages/favorites'
 import { initAdmin } from './pages/admin'
+import { initRegister } from './pages/register'
+import { initLogin } from './pages/login'
+import { initAuth } from './pages/auth'
+import { currentUser, logout } from './auth'
 import { createRouter, navigate } from './router'
 
 /** 页面初始化器映射 */
@@ -19,6 +23,9 @@ const initializers: Record<string, () => void> = {
   routes: initRoutes,
   favorites: initFavorites,
   admin: initAdmin,
+  register: initRegister,
+  login: initLogin,
+  auth: initAuth,
 }
 
 /** 检测当前页面标识 */
@@ -40,8 +47,37 @@ export function bootstrap(): void {
 
   // 全局导航高亮
   highlightNav()
-  // 全局淡入
-  $('main').hide().fadeIn(200)
+  // 全局登录状态区渲染
+  renderAuthNav()
+  // 页面入场动画由 CSS（main 的 xq-page-in）负责：
+  // 不能用 jQuery hide().fadeIn()，那会让 main 先 display:none 一帧，
+  // 造成「页面闪一下空白 / 页脚先上移再下移」的跳页错觉，
+  // 且会影响初始化时对容器尺寸的测量（地图、图表）。
+}
+
+/** 渲染侧边栏登录状态：未登录显示登录/注册，已登录显示用户名与退出 */
+function renderAuthNav(): void {
+  const user = currentUser()
+  const $nav = $('#auth-nav')
+  if (user) {
+    $nav.html(`
+      <div class="nav-link text-primary-emphasis px-3"><i class="bi bi-person-circle me-1"></i>${escapeHtml(user.username)}</div>
+      <a href="#" class="nav-link px-3" id="btn-logout"><i class="bi bi-box-arrow-right me-1"></i>退出登录</a>`)
+    $('#btn-logout').on('click', function (e) {
+      e.preventDefault()
+      logout()
+      location.reload()
+    })
+  } else {
+    $nav.html(`
+      <a class="nav-link px-3" href="/pages/login/index.html"><i class="bi bi-box-arrow-in-right me-1"></i>登录</a>
+      <a class="btn btn-primary btn-sm mx-3 mt-2" href="/pages/register/index.html"><i class="bi bi-person-plus me-1"></i>注册</a>`)
+  }
+}
+
+/** HTML 转义 */
+function escapeHtml(text: string): string {
+  return $('<div>').text(text).html() ?? ''
 }
 
 /** 后台 Tab 与 Hash 路由同步 */
@@ -93,10 +129,10 @@ function currentHashSafe(): string {
   return location.hash.replace(/^#\/?/, '')
 }
 
-/** 根据当前路径高亮导航项 */
+/** 根据当前路径高亮侧边栏导航项 */
 function highlightNav(): void {
   const path = location.pathname
-  $('#main-nav .nav-link').each(function () {
+  $('#main-nav a').each(function () {
     const href = $(this).attr('href') ?? ''
     if (href && path.endsWith(href.replace(/^\//, ''))) {
       $(this).addClass('active').attr('aria-current', 'page')

@@ -4,7 +4,7 @@
   <div class="d-flex justify-content-between align-items-end mb-3">
     <div>
       <h1 class="h3 mb-1"><i class="bi bi-magic me-2"></i>智能路线生成</h1>
-      <p class="text-muted mb-0">基于用户画像，通过标签加权推荐 + 贪心就近规划生成三条策略路线。</p>
+      <p class="text-muted mb-0">按你的偏好、想玩的玩法与景点热度，生成三条可以直接照着走的路线。</p>
     </div>
     <a href="/pages/favorites/index.html" class="btn btn-outline-warning btn-sm"><i class="bi bi-star me-1"></i>我的收藏</a>
   </div>
@@ -23,6 +23,20 @@
         <button class="btn btn-primary btn-sm" id="generate-btn"><i class="bi bi-magic me-1"></i>生成路线</button>
       </div>
       <div class="card-body" id="profile-summary"></div>
+    </div>
+
+    <!-- 路线地图预览（选中路线后显示） -->
+    <div class="card shadow-sm mb-3 d-none" id="route-map-card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-map me-2"></i>行程地图 · <span id="route-map-name">—</span></h5>
+        <span class="badge bg-primary-subtle text-primary-emphasis" id="route-map-status">高德地图</span>
+      </div>
+      <div class="card-body p-0">
+        <div id="route-map" style="width:100%;height:440px;"></div>
+      </div>
+      <div class="card-footer bg-white small text-muted">
+        <i class="bi bi-info-circle me-1"></i>不同颜色代表不同天数，数字为当天游玩顺序。点击标记查看景点详情。
+      </div>
     </div>
 
     <!-- 生成结果 -->

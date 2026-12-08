@@ -4,11 +4,14 @@
 import $ from 'jquery'
 import type { Route, DayPlan, Profile } from '../types'
 import { storage } from '../storage'
-import { getLatestProfile, getTagRanking } from '../profile'
+import { getLatestProfile, getTagRanking, getPlayRanking } from '../profile'
 import { generateRoutes, getStrategyDesc } from '../recommend'
+import { PLAYS } from '../mockData'
+import { isMapConfigured, renderRouteMap, mapUnavailableHtml } from '../amap'
 
 let currentRoutes: Route[] = []
 let profile: Profile | null = null
+let cleanupRouteMap: (() => void) | null = null
 
 export function initRoutes(): void {
   profile = getLatestProfile(storage.getProfiles())
@@ -21,14 +24,33 @@ export function initRoutes(): void {
 
   // 展示画像摘要
   const ranking = getTagRanking(profile)
+  const plays = getPlayRanking(profile)
   $('#profile-summary').html(`
     <div class="row g-2 align-items-center">
       <div class="col-md-3"><span class="text-muted small">出游人</span><div class="fw-semibold">${profile.name}</div></div>
       <div class="col-md-3"><span class="text-muted small">游玩天数</span><div class="fw-semibold">${profile.days} 天</div></div>
       <div class="col-md-3"><span class="text-muted small">预算</span><div class="fw-semibold text-danger">¥${profile.budget}</div></div>
-      <div class="col-md-3"><span class="text-muted small">节奏</span><div class="fw-semibold">${paceLabel(profile.pace)}</div></div>
+      <div class="col-md-3"><span class="text-muted small">节奏 · 同伴</span><div class="fw-semibold">${paceLabel(profile.pace)} · ${profile.companion || '未填'}</div></div>
     </div>
-    <div class="mt-2">${ranking.map((t) => `<span class="badge bg-primary-subtle text-primary-emphasis rounded-pill me-2 mb-1">${t.name} ×${t.weight}</span>`).join('')}</div>
+    <div class="row g-2 mt-3">
+      <div class="col-md-6">
+        <div class="small text-muted mb-1">偏好标签</div>
+        ${ranking.map((t) => `<span class="badge bg-primary-subtle text-primary-emphasis rounded-pill me-2 mb-1">${t.name} ×${t.weight}</span>`).join('')}
+      </div>
+      <div class="col-md-6">
+        <div class="small text-muted mb-1">想玩的玩法</div>
+        ${
+          plays.length
+            ? plays
+                .map(
+                  (p) =>
+                    `<span class="badge bg-info-subtle text-info-emphasis rounded-pill me-2 mb-1"><i class="bi ${p.icon} me-1"></i>${p.name}</span>`,
+                )
+                .join('')
+            : '<span class="text-muted small">没有选择玩法，路线将只按偏好推荐</span>'
+        }
+      </div>
+    </div>
   `)
 
   // 生成按钮
@@ -36,6 +58,7 @@ export function initRoutes(): void {
     const $btn = $(this)
     $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>规划中…')
     $('#route-results').fadeOut(150)
+    $('#route-map-card').addClass('d-none')
 
     setTimeout(() => {
       currentRoutes = generateRoutes(profile!, storage.getSpots())
@@ -71,12 +94,20 @@ function renderResults(): void {
             </div>
             <div class="d-flex gap-2">
               <span class="badge bg-${strategyClass} rounded-pill px-3 py-2">匹配度 ${route.matchScore}%</span>
+              <button class="btn btn-sm btn-outline-${strategyClass} btn-show-map" data-id="${route.id}"><i class="bi bi-map me-1"></i>地图</button>
               <button class="btn btn-sm ${favorited ? 'btn-warning' : 'btn-outline-warning'} btn-favorite" data-id="${route.id}">
                 <i class="bi ${favorited ? 'bi-star-fill' : 'bi-star'}"></i> ${favorited ? '已收藏' : '收藏'}
               </button>
             </div>
           </div>
           <div class="card-body">
+            ${
+              route.playHits?.length
+                ? `<div class="mb-3 small text-muted">玩法覆盖：${route.playHits
+                    .map((name) => `<span class="badge bg-info-subtle text-info-emphasis rounded-pill me-1">${name}</span>`)
+                    .join('')}<span class="ms-2"><i class="bi bi-fire text-danger me-1"></i>${route.hotSpotCount ?? 0} 个热门点位</span></div>`
+                : ''
+            }
             <div class="row g-2 mb-3 text-center">
               <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">门票总额</div><div class="fw-bold text-danger">¥${route.totalCost}</div></div></div>
               <div class="col-6 col-md-3"><div class="border rounded py-2"><div class="small text-muted">预计里程</div><div class="fw-bold">${route.totalDistance} km</div></div></div>
@@ -89,6 +120,13 @@ function renderResults(): void {
       })
       .join(''),
   )
+
+  // 地图查看按钮（事件委托）
+  $(document).off('click', '.btn-show-map').on('click', '.btn-show-map', function () {
+    const id = String($(this).data('id'))
+    const route = currentRoutes.find((r) => r.id === id)
+    if (route) showRouteMap(route)
+  })
 
   // 收藏按钮事件（事件委托）
   $(document).off('click', '.btn-favorite').on('click', '.btn-favorite', function () {
@@ -106,19 +144,56 @@ function renderResults(): void {
   })
 }
 
+/** 在地图卡片中渲染指定路线的行程轨迹 */
+function showRouteMap(route: Route): void {
+  $('#route-map-card').removeClass('d-none')
+  $('#route-map-name').text(route.name)
+
+  if (!isMapConfigured()) {
+    $('#route-map').html(mapUnavailableHtml('MAP_KEY_NOT_CONFIGURED'))
+    $('#route-map-status').removeClass('bg-primary-subtle text-primary-emphasis').addClass('bg-secondary-subtle text-secondary-emphasis').text('地图未配置')
+    return
+  }
+
+  const el = document.getElementById('route-map')
+  if (!el) return
+  if (cleanupRouteMap) {
+    cleanupRouteMap()
+    cleanupRouteMap = null
+  }
+  $('#route-map-status').addClass('bg-primary-subtle text-primary-emphasis').text('高德地图')
+  renderRouteMap(el, route)
+    .then((cleanup) => { cleanupRouteMap = cleanup })
+    .catch((err: Error) => {
+      $(el).html(mapUnavailableHtml(err.message))
+      $('#route-map-status').addClass('bg-secondary-subtle').text('地图加载失败')
+    })
+
+  $('#route-map-card')[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
 /** 单日行程折叠面板 */
 function buildDayHtml(day: DayPlan, index: number, routeId: string): string {
   const spotsHtml = day.spots
-    .map(
-      (spot, i) => `<div class="d-flex align-items-start gap-3 py-2 border-bottom">
+    .map((spot, i) => {
+      const playBadges = (spot.plays ?? [])
+        .map((p) => PLAYS.find((x) => x.id === p))
+        .filter((p): p is NonNullable<typeof p> => Boolean(p))
+        .slice(0, 3)
+        .map((p) => `<span class="badge bg-info-subtle text-info-emphasis rounded-pill">${p.name}</span>`)
+        .join(' ')
+      const hot = spot.heat >= 4 ? '<i class="bi bi-fire text-danger ms-1" title="热门"></i>' : ''
+
+      return `<div class="d-flex align-items-start gap-3 py-2 border-bottom">
         <span class="badge bg-primary rounded-circle flex-none" style="width:28px;height:28px;line-height:28px">${i + 1}</span>
         <div class="flex-grow-1">
-          <div class="fw-semibold"><i class="bi ${spot.icon} text-${spot.theme} me-1"></i>${spot.name}</div>
-          <div class="small text-muted">${spot.city} · ${spot.district} · 建议 ${spot.duration} 小时</div>
+          <div class="fw-semibold"><i class="bi ${spot.icon} text-${spot.theme} me-1"></i>${spot.name}${hot}</div>
+          <div class="small text-muted">${spot.district} · 建议 ${spot.duration} 小时</div>
+          <div class="small mt-1">${playBadges}</div>
         </div>
-        <span class="badge bg-danger-subtle text-danger-emphasis">¥${spot.ticket}</span>
-      </div>`,
-    )
+        <span class="badge bg-danger-subtle text-danger-emphasis">${spot.ticket ? '¥' + spot.ticket : '免费'}</span>
+      </div>`
+    })
     .join('')
 
   return `<div class="accordion-item">

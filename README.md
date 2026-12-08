@@ -31,11 +31,15 @@ npm run pdf      # 合并 html/ 下所有页面，导出 prototype.pdf
 ## 目录结构
 
 ```
-src/index.html                 # 首页
-src/pages/about/index.html     # 关于页
-src/pages/contact/index.html   # 联系页（新增页面加子目录即可）
-src/partials/header.html       # 公共头部
-src/partials/footer.html       # 公共底部
+src/index.html                 # 站点入口：登录 / 注册合一页
+src/pages/home/index.html      # 首页：我的画像 + 热门玩法入口
+src/pages/questionnaire/       # 偏好问卷（标签 + 玩法 + 节奏）
+src/pages/spots/               # 景点与玩法浏览（含高德地图）
+src/pages/routes/              # 三条策略路线生成与行程地图
+src/pages/favorites/           # 收藏路线
+src/pages/admin/               # 管理后台（景点 / 模板 / 偏好统计）
+src/partials/header.html       # 公共头部与左侧导航
+src/partials/footer.html       # 公共底部（仅收尾标签）
 src/ts/main.ts                 # 入口脚本（import bootstrap / bootstrap-icons 的 CSS、xq-util、样式）
 src/scss/style.scss            # 站点样式（Bootstrap 变量扩展、主题色）
 public/bootstrap/              # 构建期由 bootstrap-classic 插件拷入的 vendor JS（已 gitignore）

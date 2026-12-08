@@ -8,21 +8,29 @@
        由 Vite 打包并按 base:'./' 自动注入各页面的相对路径 <link>，兼容 http(s) 与 file://。 -->
 </head>
 <body class="<?=$docClass?>">
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container">
-      <a class="navbar-brand" href="/index.html"><i class="bi bi-signpost-split me-1"></i>旅途推荐</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navmenu">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div class="collapse navbar-collapse" id="navmenu">
-        <ul class="navbar-nav ms-auto" id="main-nav">
-          <li class="nav-item"><a class="nav-link" href="/index.html">首页</a></li>
-          <li class="nav-item"><a class="nav-link" href="/pages/questionnaire/index.html">偏好问卷</a></li>
-          <li class="nav-item"><a class="nav-link" href="/pages/spots/index.html">景点浏览</a></li>
-          <li class="nav-item"><a class="nav-link" href="/pages/routes/index.html">智能路线</a></li>
-          <li class="nav-item"><a class="nav-link" href="/pages/favorites/index.html">路线收藏</a></li>
-          <li class="nav-item"><a class="nav-link" href="/pages/admin/index.html">管理后台</a></li>
-        </ul>
-      </div>
-    </div>
-  </nav>
+  <div class="container-fluid">
+    <div class="row g-0 align-items-stretch">
+      <!-- 左侧功能导航（原顶部 navbar 移到此处） -->
+      <aside class="col-12 col-md-3 col-lg-2 app-sidebar bg-primary-subtle border-end min-vh-100">
+        <div class="sticky-top p-3">
+          <a class="navbar-brand d-flex align-items-center gap-2 px-2 mb-4" href="/pages/home/index.html">
+            <i class="bi bi-signpost-split"></i><span>旅途推荐</span>
+          </a>
+          <div class="small text-uppercase text-muted px-3 mb-2">功能菜单</div>
+          <div class="nav flex-column" id="main-nav">
+            <a class="nav-link" href="/pages/home/index.html"><i class="bi bi-house me-2"></i>首页</a>
+            <a class="nav-link" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-2"></i>偏好问卷</a>
+            <a class="nav-link" href="/pages/spots/index.html"><i class="bi bi-geo-alt me-2"></i>景点浏览</a>
+            <a class="nav-link" href="/pages/routes/index.html"><i class="bi bi-signpost-2 me-2"></i>智能路线</a>
+            <a class="nav-link" href="/pages/favorites/index.html"><i class="bi bi-star me-2"></i>路线收藏</a>
+            <a class="nav-link" href="/pages/admin/index.html"><i class="bi bi-sliders me-2"></i>管理后台</a>
+          </div>
+          <hr />
+          <div class="small text-uppercase text-muted px-3 mb-2">账号</div>
+          <!-- 登录状态区：由 src/ts/bootstrap.ts 根据当前用户动态渲染 -->
+          <div class="nav flex-column" id="auth-nav"></div>
+        </div>
+      </aside>
+
+      <!-- 右侧内容区 -->
+      <div class="col app-content bg-body-tertiary d-flex flex-column min-vh-100">

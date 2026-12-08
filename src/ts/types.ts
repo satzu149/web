@@ -10,17 +10,33 @@ export interface Tag {
   icon: string
 }
 
-/** 景点（全部为模拟数据） */
+/** 热门玩法（年轻人出行视角下的具体玩法，与偏好标签是两个维度） */
+export interface Play {
+  id: string
+  name: string
+  icon: string
+  desc: string
+}
+
+/** 景点（真实地图数据，坐标为 GCJ-02） */
 export interface Spot {
   id: string
   name: string
   city: string
   district: string
   tags: string[]
-  /** 平面坐标 x（0-100），用于贪心就近规划 */
-  x: number
-  /** 平面坐标 y（0-100） */
-  y: number
+  /** 该景点可玩的热门玩法 id */
+  plays: string[]
+  /** 热度（1-5，越高越是当下热门） */
+  heat: number
+  /** 是否偏年轻客群（潮流街区、夜景、潮流玩法等） */
+  young: boolean
+  /** 经度（GCJ-02，高德地图坐标系） */
+  lng: number
+  /** 纬度（GCJ-02，高德地图坐标系） */
+  lat: number
+  /** 详细地址 */
+  address: string
   /** 门票价格（元） */
   ticket: number
   /** 建议游玩时长（小时） */
@@ -40,6 +56,8 @@ export interface Profile {
   name: string
   /** tagId -> 偏好权重（1-5） */
   preferences: Record<string, number>
+  /** 选中的热门玩法 id */
+  plays: string[]
   /** 游玩天数 */
   days: number
   /** 总预算（元） */
@@ -75,6 +93,10 @@ export interface Route {
   avgRating: number
   /** 与用户画像的匹配度（0-100） */
   matchScore: number
+  /** 命中的玩法名（用于卡片上展示「为什么推荐」） */
+  playHits: string[]
+  /** 行程覆盖的热门景点数 */
+  hotSpotCount: number
   createdAt: string
 }
 
@@ -96,6 +118,21 @@ export interface Favorite {
   createdAt: string
 }
 
+/** 注册用户（纯本地演示，密码以简单哈希存储，不上传服务器） */
+export interface User {
+  id: string
+  /** 登录账号（唯一） */
+  username: string
+  /** 邮箱（唯一） */
+  email: string
+  /** 手机号 */
+  phone: string
+  /** 密码哈希（演示用途，非生产级加密） */
+  passwordHash: string
+  /** 注册时间 */
+  createdAt: string
+}
+
 /** 存储键集合 */
 export const STORAGE_KEYS = {
   SPOTS: 'travel_spots',
@@ -103,18 +140,20 @@ export const STORAGE_KEYS = {
   ROUTES: 'travel_routes',
   FAVORITES: 'travel_favorites',
   TEMPLATES: 'travel_templates',
+  USERS: 'travel_users',
+  CURRENT_USER: 'travel_current_user',
 } as const
 
 /** 策略中文名映射 */
 export const STRATEGY_LABEL: Record<Strategy, string> = {
-  deep: '深度体验',
-  relaxed: '轻松省心',
-  budget: '省钱性价比',
+  deep: '热门玩法',
+  relaxed: '轻松周末',
+  budget: '高性价比',
 }
 
 /** 策略说明映射 */
 export const STRATEGY_DESC: Record<Strategy, string> = {
-  deep: '偏好权重优先，每天少而精，充分体验标签匹配度高的景点',
-  relaxed: '距离惩罚优先，减少跨区奔波，节奏舒缓适合家庭出游',
-  budget: '门票成本优先，在预算内串联更多高性价比景点',
+  deep: '按你的偏好与玩法命中率排序，优先当季热门，每天 2-3 个点并留足拍照时间',
+  relaxed: '距离优先，同片区串成一条线，不跨区奔波，适合不想赶行程的周末',
+  budget: '门票与人均花费优先，多用免费又出片的热门点位，预算内打卡更多',
 }

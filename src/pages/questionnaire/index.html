@@ -6,7 +6,7 @@
       <h1 class="h3 mb-1"><i class="bi bi-clipboard-check me-2"></i>出游偏好问卷</h1>
       <p class="text-muted mb-0">填写基本信息与出游偏好，系统将据此构建你的用户画像。</p>
     </div>
-    <a href="/index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>返回首页</a>
+    <a href="/pages/home/index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>返回首页</a>
   </div>
 
   <form id="questionnaire-form" novalidate>
@@ -63,6 +63,20 @@
           <div class="card-body">
             <div class="d-flex flex-wrap gap-2" id="tag-options"></div>
             <div class="field-error text-danger small mt-2" id="err-preferences"></div>
+          </div>
+        </div>
+
+        <!-- 热门玩法 -->
+        <div class="card shadow-sm mt-4">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0">想玩什么 <span class="text-muted small fw-normal">选填</span></h5>
+            <small class="text-muted">勾得越准，路线越对你的胃口</small>
+          </div>
+          <div class="card-body">
+            <div class="d-flex flex-wrap gap-2" id="play-options"></div>
+            <div class="form-text mt-2">
+              <i class="bi bi-lightbulb me-1"></i>例如 Citywalk 扫街、落日机位、咖啡探店、看展、音乐现场、草坪野餐。
+            </div>
           </div>
         </div>
       </div>

@@ -4,10 +4,12 @@
 import $ from 'jquery'
 import type { Spot, RouteTemplate, Profile } from '../types'
 import { STRATEGY_LABEL } from '../types'
-import { TAGS } from '../mockData'
+import { TAGS, DEFAULT_SPOTS } from '../mockData'
 import { storage, uid } from '../storage'
 import { getTagRanking } from '../profile'
 import { barChart, donutChart, type ChartDatum } from '../charts'
+
+const DEFAULT_SPOT_COUNT = DEFAULT_SPOTS.length
 
 let spots: Spot[] = []
 let templates: RouteTemplate[] = []
@@ -54,7 +56,7 @@ export function initAdmin(): void {
     renderSpotTable()
   })
   $('#btn-reset-spots').on('click', function () {
-    if (confirm('确定恢复全部 24 个默认模拟景点吗？当前修改将被覆盖。')) {
+    if (confirm(`确定恢复全部 ${DEFAULT_SPOT_COUNT} 个默认景点吗？当前修改将被覆盖。`)) {
       spots = storage.resetSpots()
       renderSpotTable()
     }
@@ -127,6 +129,9 @@ function openSpotModal(spot?: Spot): void {
     $('#spot-name').val(spot.name)
     $('#spot-city').val(spot.city)
     $('#spot-district').val(spot.district)
+    $('#spot-address').val(spot.address ?? '')
+    $('#spot-lng').val(String(spot.lng))
+    $('#spot-lat').val(String(spot.lat))
     $('#spot-ticket').val(String(spot.ticket))
     $('#spot-duration').val(String(spot.duration))
     $('#spot-rating').val(String(spot.rating))
@@ -156,6 +161,8 @@ function submitSpotForm(e: JQuery.SubmitEvent): void {
   e.preventDefault()
   const name = String($('#spot-name').val() ?? '').trim()
   const city = String($('#spot-city').val() ?? '').trim()
+  const lng = String($('#spot-lng').val() ?? '').trim()
+  const lat = String($('#spot-lat').val() ?? '').trim()
   const ticket = String($('#spot-ticket').val() ?? '')
   const tags = $('.spot-tag-check:checked')
     .map(function () {
@@ -163,9 +170,11 @@ function submitSpotForm(e: JQuery.SubmitEvent): void {
     })
     .get()
 
-  // 正则校验：名称 2-20 位、门票为非负整数
-  if (!/^[\u4e00-\u9fa5a-zA-Z·\s]{2,20}$/.test(name) || !/^\d{1,4}$/.test(ticket) || !city || tags.length === 0) {
-    $('#spot-alert').removeClass('d-none').text('请填写合法名称（2-20字）、城市、门票（0-9999整数）并至少选择 1 个标签。')
+  // 正则校验：名称 2-20 位、门票非负整数、经纬度合法范围
+  const lngOk = /^-?\d{1,3}(\.\d{1,6})?$/.test(lng) && Number(lng) >= -180 && Number(lng) <= 180
+  const latOk = /^-?\d{1,2}(\.\d{1,6})?$/.test(lat) && Number(lat) >= -90 && Number(lat) <= 90
+  if (!/^[\u4e00-\u9fa5a-zA-Z·\s]{2,20}$/.test(name) || !/^\d{1,4}$/.test(ticket) || !city || tags.length === 0 || !lngOk || !latOk) {
+    $('#spot-alert').removeClass('d-none').text('请填写合法名称（2-20字）、城市、门票（0-9999整数）、有效经纬度并至少选择 1 个标签。')
     return
   }
 
@@ -174,13 +183,17 @@ function submitSpotForm(e: JQuery.SubmitEvent): void {
     name,
     city,
     district: String($('#spot-district').val() ?? '').trim() || '中心片区',
+    address: String($('#spot-address').val() ?? '').trim() || '暂无详细地址',
     tags,
-    x: Math.round(Math.random() * 90) + 5,
-    y: Math.round(Math.random() * 90) + 5,
+    plays: [],
+    heat: 3,
+    young: false,
+    lng: Number(lng),
+    lat: Number(lat),
     ticket: Number(ticket),
     duration: Number($('#spot-duration').val()) || 2,
     rating: Number($('#spot-rating').val()) || 4.0,
-    desc: String($('#spot-desc').val() ?? '').trim() || '暂无描述的模拟景点。',
+    desc: String($('#spot-desc').val() ?? '').trim() || '暂无描述的景点。',
     icon: String($('#spot-icon').val() ?? 'bi-geo-alt'),
     theme: String($('#spot-theme').val() ?? 'primary'),
   }

@@ -3,7 +3,7 @@
  * 负责问卷数据校验与画像构建（标签权重向量）
  */
 import type { Profile } from './types'
-import { TAGS } from './mockData'
+import { TAGS, PLAYS } from './mockData'
 import { uid } from './storage'
 
 /** 问卷原始输入（均来自表单字符串） */
@@ -15,6 +15,8 @@ export interface QuestionnaireInput {
   companion: string
   /** 选中的标签 id */
   preferences: string[]
+  /** 选中的热门玩法 id（可选） */
+  plays?: string[]
 }
 
 /** 校验结果 */
@@ -71,6 +73,7 @@ export function buildProfile(input: QuestionnaireInput): Profile {
     id: uid('profile'),
     name: input.name.trim(),
     preferences,
+    plays: (input.plays ?? []).filter((id) => PLAYS.some((p) => p.id === id)),
     days: Number(input.days),
     budget: Number(input.budget),
     pace: input.pace,
@@ -84,6 +87,12 @@ export function getTagRanking(profile: Profile): { id: string; name: string; ico
   return TAGS.filter((tag) => profile.preferences[tag.id] !== undefined)
     .map((tag) => ({ ...tag, weight: profile.preferences[tag.id] }))
     .sort((a, b) => b.weight - a.weight)
+}
+
+/** 获取画像选中的玩法（按 PLAYS 顺序返回，兼容旧画像无 plays 字段） */
+export function getPlayRanking(profile: Profile): { id: string; name: string; icon: string }[] {
+  const chosen = profile.plays ?? []
+  return PLAYS.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, icon: p.icon }))
 }
 
 /** 获取最近一份画像 */

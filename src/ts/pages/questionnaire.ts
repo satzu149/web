@@ -2,11 +2,18 @@
  * 偏好问卷页：数据采集、正则校验、画像构建
  */
 import $ from 'jquery'
-import { TAGS } from '../mockData'
+import { TAGS, PLAYS } from '../mockData'
 import { validateQuestionnaire, buildProfile, type QuestionnaireInput } from '../profile'
 import { storage } from '../storage'
+import { currentUser } from '../auth'
 
 export function initQuestionnaire(): void {
+  // 已登录用户自动带入称呼
+  const user = currentUser()
+  if (user && !$('#q-name').val()) {
+    $('#q-name').val(user.username)
+  }
+
   // 渲染标签选择卡片
   $('#tag-options').html(
     TAGS.map(
@@ -14,6 +21,18 @@ export function initQuestionnaire(): void {
         <input type="checkbox" class="btn-check tag-check" name="tag" id="tag-${tag.id}" value="${tag.id}" autocomplete="off" />
         <label class="btn btn-outline-primary tag-label" for="tag-${tag.id}">
           <i class="bi ${tag.icon} me-1"></i>${tag.name}
+        </label>
+      </label>`,
+    ).join(''),
+  )
+
+  // 渲染热门玩法选择（与偏好标签独立，用 info 色区分）
+  $('#play-options').html(
+    PLAYS.map(
+      (play) => `<label class="col-auto" title="${play.desc}">
+        <input type="checkbox" class="btn-check play-check" name="play" id="play-${play.id}" value="${play.id}" autocomplete="off" />
+        <label class="btn btn-outline-info tag-label" for="play-${play.id}">
+          <i class="bi ${play.icon} me-1"></i>${play.name}
         </label>
       </label>`,
     ).join(''),
@@ -28,6 +47,12 @@ export function initQuestionnaire(): void {
       })
       .get()
 
+    const selectedPlays = $('.play-check:checked')
+      .map(function () {
+        return $(this).val() as string
+      })
+      .get()
+
     const input: QuestionnaireInput = {
       name: String($('#q-name').val() ?? ''),
       days: String($('#q-days').val() ?? ''),
@@ -35,6 +60,7 @@ export function initQuestionnaire(): void {
       pace: String($('input[name="pace"]:checked').val() ?? 'normal') as QuestionnaireInput['pace'],
       companion: String($('#q-companion').val() ?? ''),
       preferences: selected,
+      plays: selectedPlays,
     }
 
     const result = validateQuestionnaire(input)

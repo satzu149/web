@@ -1,0 +1,62 @@
+<xq-include file="/partials/header.html" title="旅途推荐 - 广州热门玩法路线推荐" docClass="page-home"></xq-include>
+
+<main class="container py-5">
+  <div class="p-4 p-lg-5 mb-4 rounded-3 xq-hero">
+    <div class="container-fluid py-2">
+      <h1 class="display-5 fw-bold">广州两天，去哪玩才对味</h1>
+      <p class="lead mt-3">说说你想玩什么——Citywalk、落日机位、咖啡探店、夜市扫街——系统按你的偏好和玩法，把这座城市串成三条可以直接照着走的路线。</p>
+      <div class="d-flex flex-wrap gap-2 mt-4">
+        <a class="btn btn-primary btn-lg" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-1"></i>说说我的偏好</a>
+        <a class="btn btn-outline-primary btn-lg" href="/pages/spots/index.html"><i class="bi bi-geo-alt me-1"></i>先逛景点</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据概览 -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-primary" id="stat-spots">0</div><div class="text-muted small">可玩景点</div></div></div>
+    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-success" id="stat-profiles">0</div><div class="text-muted small">我的画像</div></div></div>
+    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-warning" id="stat-routes">0</div><div class="text-muted small">已生成路线</div></div></div>
+    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-danger" id="stat-favorites">0</div><div class="text-muted small">收藏路线</div></div></div>
+  </div>
+
+  <div class="row g-4">
+    <!-- 我的画像 -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm h-100 home-card">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0"><i class="bi bi-person-badge me-2"></i>我的出游画像</h5>
+          <a href="/pages/questionnaire/index.html" class="btn btn-sm btn-outline-primary">重新填写</a>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <div id="home-profile-empty" class="alert alert-light border text-center mb-0 flex-grow-1 d-flex flex-column align-items-center justify-content-center">
+            <i class="bi bi-clipboard fs-1 mb-2 text-muted"></i>
+            还没有画像，先花一分钟说说你想怎么玩。
+          </div>
+          <div id="home-profile-box" class="d-none">
+            <p id="home-profile-summary" class="mb-3"></p>
+            <div id="home-profile-tags" class="mb-3"></div>
+            <div class="small text-muted mb-1">想玩的玩法</div>
+            <div id="home-profile-plays" class="mb-3"></div>
+            <a href="/pages/routes/index.html" class="btn btn-primary mt-2"><i class="bi bi-magic me-1"></i>生成我的路线</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 热门玩法 -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm h-100 home-card">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <h5 class="card-title mb-0"><i class="bi bi-fire me-2 text-danger"></i>现在大家都在玩</h5>
+          <a href="/pages/spots/index.html" class="small text-decoration-none">全部景点 <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="card-body">
+          <div id="home-plays" class="d-flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<xq-include file="/partials/footer.html"></xq-include>

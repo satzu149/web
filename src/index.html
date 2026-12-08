@@ -1,70 +1,150 @@
-<xq-include file="/partials/header.html" title="旅途推荐 - 基于用户偏好的旅游路线智能推荐系统" docClass="page-home"></xq-include>
+<xq-include file="/partials/header.html" title="登录 / 注册 - 旅途推荐" docClass="page-auth"></xq-include>
 
-<main class="container py-5">
-  <div class="p-5 mb-4 rounded-3 xq-hero">
-    <div class="container-fluid py-3">
-      <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill mb-3">Web 开发技术项目设计 · 期末考查作品</span>
-      <h1 class="display-5 fw-bold">基于用户偏好的旅游路线智能推荐系统</h1>
-      <p class="lead mt-3">收集你的出游偏好、天数与预算，构建用户画像，通过标签加权推荐与贪心就近规划，为你生成多条可比较的游玩路线。</p>
-      <div class="d-flex flex-wrap gap-2 mt-4">
-        <a class="btn btn-primary btn-lg" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-1"></i>开始偏好问卷</a>
-        <a class="btn btn-outline-primary btn-lg" href="/pages/spots/index.html"><i class="bi bi-geo-alt me-1"></i>浏览模拟景点</a>
+<main class="container py-4 d-flex align-items-center">
+  <div class="row justify-content-center w-100">
+    <div class="col-lg-8 col-xl-7">
+      <div class="text-center mb-4">
+        <i class="bi bi-signpost-split text-primary fs-1"></i>
+        <h1 class="h3 mt-2 mb-1">欢迎来到旅途推荐</h1>
+        <p class="text-muted mb-0">登录或创建账号，开始规划你的专属旅程</p>
       </div>
-      <p class="text-muted small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>本系统为课程演示原型，全部景点为模拟数据，不涉及订票、交易与真实用户评论。</p>
-    </div>
-  </div>
 
-  <!-- 数据概览 -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-primary" id="stat-spots">0</div><div class="text-muted small">模拟景点</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-success" id="stat-profiles">0</div><div class="text-muted small">用户画像</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-warning" id="stat-routes">0</div><div class="text-muted small">已生成路线</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-danger" id="stat-favorites">0</div><div class="text-muted small">收藏路线</div></div></div>
-  </div>
+      <ul class="nav nav-pills nav-justified mb-3" id="auth-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-login" data-bs-toggle="pill" data-bs-target="#pane-login" type="button" role="tab" aria-selected="true">
+            <i class="bi bi-box-arrow-in-right me-1"></i>登录
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-register" data-bs-toggle="pill" data-bs-target="#pane-register" type="button" role="tab" aria-selected="false">
+            <i class="bi bi-person-plus me-1"></i>注册
+          </button>
+        </li>
+      </ul>
 
-  <div class="row g-4">
-    <!-- 我的画像 -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm h-100 home-card">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h5 class="card-title mb-0"><i class="bi bi-person-badge me-2"></i>我的出游画像</h5>
-          <a href="/pages/questionnaire/index.html" class="btn btn-sm btn-outline-primary">重新填写</a>
-        </div>
-        <div class="card-body">
-          <div id="home-profile-empty" class="alert alert-light border text-center py-4">
-            <i class="bi bi-clipboard fs-1 d-block mb-2 text-muted"></i>
-            还没有画像数据，先填写一份偏好问卷吧。
+      <div class="tab-content">
+        <!-- 登录 -->
+        <div class="tab-pane fade show active" id="pane-login" role="tabpanel" aria-labelledby="tab-login">
+          <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+              <div class="alert d-none" id="login-alert"></div>
+              <form id="login-form" novalidate>
+                <div class="mb-3">
+                  <label for="login-account" class="form-label">账号或邮箱 <span class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input type="text" class="form-control" id="login-account" placeholder="注册时的账号或邮箱" autocomplete="username" />
+                  </div>
+                  <div class="field-error text-danger small mt-1" id="err-login-account"></div>
+                </div>
+                <div class="mb-3">
+                  <label for="login-password" class="form-label">密码 <span class="text-danger">*</span></label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                    <input type="password" class="form-control" id="login-password" placeholder="请输入密码" autocomplete="current-password" />
+                    <button class="btn btn-outline-secondary" type="button" id="toggle-login-password" title="显示/隐藏密码"><i class="bi bi-eye"></i></button>
+                  </div>
+                  <div class="field-error text-danger small mt-1" id="err-login-password"></div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-2" id="login-submit-btn">
+                  <i class="bi bi-box-arrow-in-right me-1"></i>登录
+                </button>
+              </form>
+            </div>
           </div>
-          <div id="home-profile-box" class="d-none">
-            <p id="home-profile-summary" class="mb-3"></p>
-            <div id="home-profile-tags"></div>
-            <a href="/pages/routes/index.html" class="btn btn-primary mt-3"><i class="bi bi-magic me-1"></i>生成我的路线</a>
+        </div>
+
+        <!-- 注册 -->
+        <div class="tab-pane fade" id="pane-register" role="tabpanel" aria-labelledby="tab-register">
+          <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+              <div class="alert d-none" id="register-alert"></div>
+              <form id="register-form" novalidate>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="reg-username" class="form-label">账号 <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-person"></i></span>
+                      <input type="text" class="form-control" id="reg-username" placeholder="2-20 位中文/字母/数字" autocomplete="username" />
+                    </div>
+                    <div class="field-error text-danger small mt-1" id="err-reg-username"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="reg-email" class="form-label">邮箱 <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                      <input type="email" class="form-control" id="reg-email" placeholder="user@example.com" autocomplete="email" />
+                    </div>
+                    <div class="field-error text-danger small mt-1" id="err-reg-email"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="reg-phone" class="form-label">手机号 <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                      <input type="tel" class="form-control" id="reg-phone" placeholder="11 位手机号" maxlength="11" autocomplete="tel" />
+                    </div>
+                    <div class="field-error text-danger small mt-1" id="err-reg-phone"></div>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="reg-password" class="form-label">密码 <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                      <input type="password" class="form-control" id="reg-password" placeholder="8-20 位，含字母和数字" autocomplete="new-password" />
+                      <button class="btn btn-outline-secondary" type="button" id="toggle-register-password" title="显示/隐藏密码"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <div class="progress mt-2" style="height: 5px;">
+                      <div class="progress-bar" id="strength-bar" role="progressbar" style="width: 0%"></div>
+                    </div>
+                    <div class="d-flex justify-content-between small mt-1">
+                      <span class="text-muted" id="strength-text">密码强度</span>
+                      <span class="field-error text-danger" id="err-reg-password"></span>
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <label for="reg-confirm" class="form-label">确认密码 <span class="text-danger">*</span></label>
+                    <input type="password" class="form-control" id="reg-confirm" placeholder="请再次输入密码" autocomplete="new-password" />
+                    <div class="field-error text-danger small mt-1" id="err-reg-confirmPassword"></div>
+                  </div>
+                  <div class="col-12">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="reg-agree" />
+                      <label class="form-check-label small" for="reg-agree">我已阅读并同意 <a href="#" data-bs-toggle="modal" data-bs-target="#terms-modal">用户协议与隐私说明</a></label>
+                    </div>
+                    <div class="field-error text-danger small mt-1" id="err-reg-agree"></div>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-4" id="register-submit-btn">
+                  <i class="bi bi-person-plus me-1"></i>注册并登录
+                </button>
+              </form>
+              <div class="alert alert-info small mt-3 mb-0">
+                <i class="bi bi-shield-check me-1"></i>账号信息仅保存在当前浏览器本地，请勿填写真实密码。
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-
-    <!-- 工作流程 -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm h-100 home-card">
-        <div class="card-header bg-white"><h5 class="card-title mb-0"><i class="bi bi-diagram-3 me-2"></i>系统工作流程</h5></div>
-        <div class="card-body">
-          <ol class="list-unstyled mb-0">
-            <li class="d-flex gap-3 mb-3"><span class="badge bg-primary rounded-circle flex-none">1</span><div><strong>填写偏好问卷</strong><div class="small text-muted">采集偏好、天数、预算，正则校验后构建画像</div></div></li>
-            <li class="d-flex gap-3 mb-3"><span class="badge bg-primary rounded-circle flex-none">2</span><div><strong>标签加权推荐</strong><div class="small text-muted">按画像标签权重对模拟景点打分排序</div></div></li>
-            <li class="d-flex gap-3 mb-3"><span class="badge bg-primary rounded-circle flex-none">3</span><div><strong>贪心就近规划</strong><div class="small text-muted">在预算与时长约束下串联每日行程</div></div></li>
-            <li class="d-flex gap-3"><span class="badge bg-primary rounded-circle flex-none">4</span><div><strong>生成多条路线</strong><div class="small text-muted">深度 / 省心 / 省钱三种策略对比收藏</div></div></li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 标签体系 -->
-  <div class="card shadow-sm mt-4 home-card">
-    <div class="card-header bg-white"><h5 class="card-title mb-0"><i class="bi bi-tags me-2"></i>偏好标签体系</h5></div>
-    <div class="card-body"><div id="home-tag-cloud"></div></div>
   </div>
 </main>
+
+<!-- 用户协议弹窗 -->
+<div class="modal fade" id="terms-modal" tabindex="-1" aria-labelledby="terms-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="terms-title">用户协议与隐私说明</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+      </div>
+      <div class="modal-body small text-muted">
+        <p>你填写的账号、邮箱、手机号与密码哈希仅存储在当前浏览器的 localStorage 中，不会上传到任何服务器，也不会用于其他用途。</p>
+        <p>行程与收藏同样保存在本地，清除浏览器数据会一并清空。请勿填写真实密码或敏感个人信息。</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">我知道了</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <xq-include file="/partials/footer.html"></xq-include>

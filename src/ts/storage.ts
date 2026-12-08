@@ -3,7 +3,7 @@
  * 统一读写 localStorage，所有数据仅保存在浏览器本地，不上传服务器
  */
 import { STORAGE_KEYS } from './types'
-import type { Spot, Profile, Route, Favorite, RouteTemplate } from './types'
+import type { Spot, Profile, Route, Favorite, RouteTemplate, User } from './types'
 import { DEFAULT_SPOTS, DEFAULT_TEMPLATES } from './mockData'
 
 /** 安全读取：解析失败时回退到默认值 */
@@ -32,11 +32,27 @@ export function uid(prefix = 'id'): string {
 }
 
 export const storage = {
-  /** 景点：首次访问时用默认模拟数据初始化 */
+  /** 景点：首次访问时用默认数据初始化；自动迁移旧版（x/y 平面坐标）数据 */
   getSpots(): Spot[] {
     const spots = read<Spot[] | null>(STORAGE_KEYS.SPOTS, null)
     if (!spots) {
       write(STORAGE_KEYS.SPOTS, DEFAULT_SPOTS)
+      return [...DEFAULT_SPOTS]
+    }
+    // 数据版本迁移：
+    // 1) 旧格式景点没有 lng/lat/address（平面坐标时代）
+    // 2) 城市切换（杭州 → 广州）
+    // 3) 景点库升级：没有 plays/heat/young 字段，说明是玩法体系上线前的旧数据
+    const needsMigration =
+      spots.some((s) => !('lng' in s) || !('lat' in s) || !('address' in s)) ||
+      spots.some((s) => !Array.isArray(s.plays) || typeof s.heat !== 'number') ||
+      spots.length < DEFAULT_SPOTS.length ||
+      spots.some((s) => s.city !== DEFAULT_SPOTS[0].city)
+    if (needsMigration) {
+      write(STORAGE_KEYS.SPOTS, DEFAULT_SPOTS)
+      // 旧路线与收藏保存的是景点快照，继续保留会与当前景点库不一致
+      localStorage.removeItem(STORAGE_KEYS.ROUTES)
+      localStorage.removeItem(STORAGE_KEYS.FAVORITES)
       return [...DEFAULT_SPOTS]
     }
     return spots
@@ -86,6 +102,13 @@ export const storage = {
       write(STORAGE_KEYS.TEMPLATES, DEFAULT_TEMPLATES)
       return [...DEFAULT_TEMPLATES]
     }
+    // 旧版模板（含旧城市地标或旧文案）自动替换为当前模板
+    const staleHints = ['西湖', '河坊街', '九溪', '龙井', '杭州', '地标深度游', '西关人文', '羊城山水']
+    const stale = list.some((t) => staleHints.some((h) => t.name.includes(h) || t.desc.includes(h)))
+    if (stale) {
+      write(STORAGE_KEYS.TEMPLATES, DEFAULT_TEMPLATES)
+      return [...DEFAULT_TEMPLATES]
+    }
     return list
   },
   saveTemplates(list: RouteTemplate[]): void {
@@ -94,5 +117,22 @@ export const storage = {
   resetTemplates(): RouteTemplate[] {
     write(STORAGE_KEYS.TEMPLATES, DEFAULT_TEMPLATES)
     return [...DEFAULT_TEMPLATES]
+  },
+
+  // —— 注册用户 ——
+  getUsers(): User[] {
+    return read<User[]>(STORAGE_KEYS.USERS, [])
+  },
+  addUser(user: User): void {
+    const list = this.getUsers()
+    list.push(user)
+    write(STORAGE_KEYS.USERS, list)
+  },
+  getCurrentUser(): User | null {
+    return read<User | null>(STORAGE_KEYS.CURRENT_USER, null)
+  },
+  setCurrentUser(user: User | null): void {
+    if (user) write(STORAGE_KEYS.CURRENT_USER, user)
+    else localStorage.removeItem(STORAGE_KEYS.CURRENT_USER)
   },
 }
