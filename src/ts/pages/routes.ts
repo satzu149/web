@@ -7,11 +7,12 @@ import { storage } from '../storage'
 import { getLatestProfile, getTagRanking, getPlayRanking } from '../profile'
 import { generateRoutes, getStrategyDesc } from '../recommend'
 import { PLAYS } from '../mockData'
-import { isMapConfigured, renderRouteMap, mapUnavailableHtml } from '../amap'
+import { isMapConfigured, mapUnavailableHtml } from '../amap'
+import { mountRouteMapPanel, type RouteMapPanel } from '../routeMapPanel'
 
 let currentRoutes: Route[] = []
 let profile: Profile | null = null
-let cleanupRouteMap: (() => void) | null = null
+let routeMapPanel: RouteMapPanel | null = null
 
 export function initRoutes(): void {
   profile = getLatestProfile(storage.getProfiles())
@@ -59,6 +60,9 @@ export function initRoutes(): void {
     $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>规划中…')
     $('#route-results').fadeOut(150)
     $('#route-map-card').addClass('d-none')
+    // 重新生成后旧路线已失效，销毁地图与切换按钮
+    routeMapPanel?.destroy()
+    routeMapPanel = null
 
     setTimeout(() => {
       currentRoutes = generateRoutes(profile!, storage.getSpots())
@@ -144,7 +148,7 @@ function renderResults(): void {
   })
 }
 
-/** 在地图卡片中渲染指定路线的行程轨迹 */
+/** 在地图卡片中渲染指定路线的行程轨迹（支持按天切换） */
 function showRouteMap(route: Route): void {
   $('#route-map-card').removeClass('d-none')
   $('#route-map-name').text(route.name)
@@ -152,18 +156,26 @@ function showRouteMap(route: Route): void {
   if (!isMapConfigured()) {
     $('#route-map').html(mapUnavailableHtml('MAP_KEY_NOT_CONFIGURED'))
     $('#route-map-status').removeClass('bg-primary-subtle text-primary-emphasis').addClass('bg-secondary-subtle text-secondary-emphasis').text('地图未配置')
+    $('#route-map-days').empty()
     return
   }
 
   const el = document.getElementById('route-map')
   if (!el) return
-  if (cleanupRouteMap) {
-    cleanupRouteMap()
-    cleanupRouteMap = null
-  }
+  routeMapPanel?.destroy()
+  routeMapPanel = null
+  el.innerHTML = ''
+
   $('#route-map-status').addClass('bg-primary-subtle text-primary-emphasis').text('高德地图')
-  renderRouteMap(el, route)
-    .then((cleanup) => { cleanupRouteMap = cleanup })
+  mountRouteMapPanel({
+    container: el,
+    dayGroup: document.getElementById('route-map-days'),
+    route,
+    initialDay: null,
+  })
+    .then((panel) => {
+      routeMapPanel = panel
+    })
     .catch((err: Error) => {
       $(el).html(mapUnavailableHtml(err.message))
       $('#route-map-status').addClass('bg-secondary-subtle').text('地图加载失败')

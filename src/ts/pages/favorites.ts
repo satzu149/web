@@ -1,17 +1,18 @@
 /**
- * 路线收藏页：收藏列表、删除、详情查看（含行程地图预览）
+ * 路线收藏页：收藏列表、删除、详情查看（含按天切换的行程地图）
  */
 import $ from 'jquery'
 import type { Route, Favorite } from '../types'
 import { STRATEGY_LABEL, STRATEGY_DESC } from '../types'
 import { storage } from '../storage'
-import { isMapConfigured, renderRouteMap, mapUnavailableHtml, resetMap, DAY_COLORS } from '../amap'
+import { isMapConfigured, mapUnavailableHtml, resetMap, DAY_COLORS } from '../amap'
+import { mountRouteMapPanel, type RouteMapPanel } from '../routeMapPanel'
 
 /** 当前弹窗中展示的路线 */
 let detailRoute: Route | null = null
 /** 地图渲染序号：防止快速开关弹窗时旧结果覆盖新地图 */
 let mapSeq = 0
-let cleanupDetailMap: (() => void) | null = null
+let detailMapPanel: RouteMapPanel | null = null
 
 export function initFavorites(): void {
   renderFavorites()
@@ -43,8 +44,9 @@ export function initFavorites(): void {
   // 关闭时销毁地图实例，释放 WebGL 上下文与事件监听
   modalEl?.addEventListener('hidden.bs.modal', () => {
     mapSeq++
-    cleanupDetailMap?.()
-    cleanupDetailMap = null
+    detailMapPanel?.destroy()
+    detailMapPanel = null
+    exitMapFullscreen()
     const el = document.getElementById('fav-detail-map')
     if (el) {
       resetMap(el)
@@ -52,6 +54,28 @@ export function initFavorites(): void {
     }
     setMapLoading(false)
   })
+
+  // 全屏地图：只放大地图面板，隐藏左侧行程文字
+  $('#fav-map-expand')
+    .off('click')
+    .on('click', function () {
+      const expanded = modalEl?.classList.toggle('fav-detail-expanded')
+      $(this).html(
+        expanded
+          ? '<i class="bi bi-fullscreen-exit me-1"></i>退出全屏'
+          : '<i class="bi bi-arrows-fullscreen me-1"></i>全屏地图',
+      )
+      // 容器尺寸变化后需要让高德重算投影与视野
+      setTimeout(() => detailMapPanel?.resize(), 80)
+    })
+}
+
+/** 收起全屏地图（弹窗关闭时复位，避免下次打开仍是放大态） */
+function exitMapFullscreen(): void {
+  const modalEl = document.getElementById('fav-detail-modal')
+  if (!modalEl?.classList.contains('fav-detail-expanded')) return
+  modalEl.classList.remove('fav-detail-expanded')
+  $('#fav-map-expand').html('<i class="bi bi-arrows-fullscreen me-1"></i>全屏地图')
 }
 
 /** 填充分弹窗内容并展开 */
@@ -81,7 +105,7 @@ function buildLegend(route: Route): string {
     .join('')
 }
 
-/** 在弹窗中渲染该收藏路线的行程地图 */
+/** 在弹窗中渲染该收藏路线的行程地图（支持按天切换与全屏） */
 function renderDetailMap(route: Route): void {
   const el = document.getElementById('fav-detail-map')
   if (!el) return
@@ -89,23 +113,37 @@ function renderDetailMap(route: Route): void {
 
   if (!isMapConfigured()) {
     el.innerHTML = mapUnavailableHtml('MAP_KEY_NOT_CONFIGURED')
+    setMapLoading(false)
     return
   }
 
   // 上一轮可能仍在加载，先清空容器，让地图重新接管
-  cleanupDetailMap?.()
-  cleanupDetailMap = null
+  detailMapPanel?.destroy()
+  detailMapPanel = null
   el.innerHTML = ''
   setMapLoading(true)
 
-  renderRouteMap(el, route)
-    .then((cleanup) => {
+  mountRouteMapPanel({
+    container: el,
+    dayGroup: document.getElementById('fav-map-days'),
+    route,
+    // 从「全部」开始，先给用户整条路线的整体感，再按天细看
+    initialDay: null,
+    onReady: () => {
+      if (seq === mapSeq) setMapLoading(false)
+    },
+  })
+    .then((panel) => {
       if (seq !== mapSeq) {
-        cleanup()
+        panel.destroy()
         return
       }
-      cleanupDetailMap = cleanup
+      detailMapPanel = panel
       setMapLoading(false)
+      // 全屏布局下容器尺寸更大，补一次尺寸重算
+      if (document.getElementById('fav-detail-modal')?.classList.contains('fav-detail-expanded')) {
+        panel.resize()
+      }
     })
     .catch((err: Error) => {
       if (seq !== mapSeq) return

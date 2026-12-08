@@ -146,8 +146,14 @@ function fitViewWhenReady(
       const maxLat = Math.max(...lats)
       const AMap = window.AMap
       if (!AMap) return
+      // 单天行程点位集中时包围盒会退化成一条线甚至一个点，
+      // setBounds 会把地图放到最大级别（只剩一个街区），这里用最小跨度兜底
+      const cLng = (minLng + maxLng) / 2
+      const cLat = (minLat + maxLat) / 2
+      const halfLng = Math.max((maxLng - minLng) / 2, 0.008)
+      const halfLat = Math.max((maxLat - minLat) / 2, 0.008)
       // setFitView 对数组坐标的标记经常算不出边界，直接用经纬度包围盒更稳
-      const bounds = new AMap.Bounds([minLng, minLat], [maxLng, maxLat])
+      const bounds = new AMap.Bounds([cLng - halfLng, cLat - halfLat], [cLng + halfLng, cLat + halfLat])
       if (map.setBounds) {
         map.setBounds(bounds, true, [60, 60, 60, 60])
       } else {
@@ -263,18 +269,42 @@ export async function renderSpotMap(
 /** 每日行程轨迹配色（与页面主题一致，供地图与图例共用） */
 export const DAY_COLORS = ['#7c6cf0', '#5a9bf0', '#fd7e14', '#6f42c1', '#dc3545']
 
-/** 在容器中渲染路线的每日行程轨迹（不同天不同颜色） */
-export async function renderRouteMap(container: HTMLElement, route: Route): Promise<() => void> {
+/**
+ * 行程地图控制器。
+ * 路线一次渲染完成后，可通过 showDay 切换「只看某一天」/「看全部」，
+ * 无需重建地图实例，避免切换时的白屏闪烁。
+ */
+export interface RouteMapHandle {
+  /** 只显示指定天（0 起）；传 null 显示全部并按整体范围缩放视野 */
+  showDay: (dayIndex: number | null) => void
+  /** 容器尺寸变化（如全屏、窗口缩放）后重算地图尺寸并重新适配视野 */
+  resize: () => void
+  /** 销毁地图实例与覆盖物 */
+  destroy: () => void
+}
+
+/**
+ * 在容器中渲染路线的每日行程轨迹。
+ * 所有天的标记与轨迹一次性创建，由 showDay 控制显隐并自动缩放视野，
+ * 解决多天路线挤在同一个视野里、标记互相遮挡看不清的问题。
+ */
+export async function renderRouteMap(
+  container: HTMLElement,
+  route: Route,
+  options: { initialDay?: number | null } = {},
+): Promise<RouteMapHandle> {
   const AMap = await loadAMap()
   const map = createMap(AMap, container)
   await waitForMapReady(map, container)
 
   const infoWindow = new AMap.InfoWindow({ isCustom: false, offset: [0, -24] })
-  const overlays: unknown[] = []
+  /** 按天分组的覆盖物：dayOverlays[0] 是第 1 天的标记与轨迹 */
+  const dayOverlays: AmapOverlay[][] = route.days.map(() => [])
+  const allSpots = route.days.flatMap((day) => day.spots)
 
   route.days.forEach((day, dayIndex) => {
     const color = DAY_COLORS[dayIndex % DAY_COLORS.length]
-    const path: unknown[] = []
+    const path: [number, number][] = []
 
     day.spots.forEach((spot, spotIndex) => {
       const marker = makeMarker(AMap, spot, spotIndex)
@@ -287,7 +317,7 @@ export async function renderRouteMap(container: HTMLElement, route: Route): Prom
         infoWindow.setContent?.(content)
         infoWindow.open(map, [spot.lng, spot.lat])
       })
-      overlays.push(marker)
+      dayOverlays[dayIndex].push(marker as AmapOverlay)
       path.push([spot.lng, spot.lat])
     })
 
@@ -300,16 +330,62 @@ export async function renderRouteMap(container: HTMLElement, route: Route): Prom
         strokeStyle: 'solid',
         lineJoin: 'round',
       })
-      overlays.push(polyline)
+      dayOverlays[dayIndex].push(polyline)
     }
   })
 
-  map.add(overlays)
-  fitViewWhenReady(map, container, route.days.flatMap((day) => day.spots))
+  // 先整体加入地图，再由 applyDay 按当前选中的天设置显隐
+  const flattened: AmapOverlay[] = []
+  dayOverlays.forEach((list) => flattened.push(...list))
+  map.add(flattened)
 
-  return () => {
+  let current: number | null = clampDay(options.initialDay ?? null, route.days.length)
+
+  /** 按当前选中的天切换覆盖物显隐，并缩放视野 */
+  const applyDay = (): void => {
     infoWindow.close()
+    dayOverlays.forEach((overlays, i) => {
+      const visible = current === null || i === current
+      overlays.forEach((overlay) => {
+        try {
+          overlay.setMap(visible ? map : null)
+        } catch {
+          /* 覆盖物已随地图销毁时忽略 */
+        }
+      })
+    })
+    const spots = current === null ? allSpots : (route.days[current]?.spots ?? [])
+    fitViewWhenReady(map, container, spots)
   }
+
+  applyDay()
+
+  return {
+    showDay(dayIndex: number | null): void {
+      current = clampDay(dayIndex, route.days.length)
+      applyDay()
+    },
+    resize(): void {
+      try {
+        map.resize?.()
+      } catch {
+        /* 旧版本无 resize 时由内部自适应 */
+      }
+      const spots = current === null ? allSpots : (route.days[current]?.spots ?? [])
+      // 尺寸变化后需要重新算投影，稍等一帧再适配视野
+      setTimeout(() => fitViewWhenReady(map, container, spots), 80)
+    },
+    destroy(): void {
+      infoWindow.close()
+      resetMap(container)
+    },
+  }
+}
+
+/** 把天数索引收敛到合法范围；null 表示全部 */
+function clampDay(dayIndex: number | null, total: number): number | null {
+  if (dayIndex === null || total <= 0) return null
+  return Math.max(0, Math.min(total - 1, dayIndex))
 }
 
 /** 渲染失败时清除实例缓存，允许下次重新创建（避免复用已被清空 DOM 的地图） */

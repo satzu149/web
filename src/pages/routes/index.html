@@ -25,17 +25,21 @@
       <div class="card-body" id="profile-summary"></div>
     </div>
 
-    <!-- 路线地图预览（选中路线后显示） -->
+    <!-- 路线地图预览（选中路线后显示），支持按天查看 -->
     <div class="card shadow-sm mb-3 d-none" id="route-map-card">
-      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h5 class="card-title mb-0"><i class="bi bi-map me-2"></i>行程地图 · <span id="route-map-name">—</span></h5>
         <span class="badge bg-primary-subtle text-primary-emphasis" id="route-map-status">高德地图</span>
       </div>
-      <div class="card-body p-0">
-        <div id="route-map" style="width:100%;height:440px;"></div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="btn-group btn-group-sm flex-wrap fav-map-days" role="group" aria-label="按天查看路线" id="route-map-days"></div>
+          <span class="small text-muted" id="route-map-hint">选一天，只看这一天的路线</span>
+        </div>
+        <div id="route-map" style="width:100%;height:480px;" class="rounded border"></div>
       </div>
       <div class="card-footer bg-white small text-muted">
-        <i class="bi bi-info-circle me-1"></i>不同颜色代表不同天数，数字为当天游玩顺序。点击标记查看景点详情。
+        <i class="bi bi-info-circle me-1"></i>不同颜色代表不同天数，数字为当天游玩顺序。点击标记查看景点详情，可滚轮缩放地图。
       </div>
     </div>
 
