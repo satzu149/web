@@ -4,6 +4,7 @@
  */
 import $ from 'jquery'
 import { validateLogin, login, currentUser, type LoginInput } from '../auth'
+import { flushNow } from '../xmlStore'
 
 /** 表单元素选择器配置（独立页面使用默认值，首页传入去重后的选择器） */
 export interface AuthFormOptions {
@@ -77,7 +78,10 @@ export function initLogin(options: AuthFormOptions = {}): void {
       .html('<span class="spinner-border spinner-border-sm me-2"></span>登录中')
 
     setTimeout(() => {
-      window.location.href = redirect
+      // 先把登录态落盘再跳转：否则目标页 hydrate 时会被文件里的旧 current-user 覆盖回未登录
+      void flushNow().finally(() => {
+        window.location.href = redirect
+      })
     }, 800)
   })
 

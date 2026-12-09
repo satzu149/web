@@ -15,6 +15,12 @@
     <a href="/pages/questionnaire/index.html" class="alert-link">填写偏好问卷</a>，再回来生成路线。
   </div>
 
+  <!-- 未登录时尝试收藏的提示（收藏属于账号数据） -->
+  <div class="alert alert-warning d-none" id="auth-required">
+    <i class="bi bi-person-lock me-2"></i>路线与收藏会保存到你的账号，请先
+    <a href="/pages/login/index.html" class="alert-link">登录</a>后再收藏。
+  </div>
+
   <div id="route-content">
     <!-- 画像摘要 -->
     <div class="card shadow-sm mb-3">

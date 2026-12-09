@@ -10,13 +10,13 @@
 <body class="<?=$docClass?>">
   <div class="container-fluid">
     <div class="row g-0 align-items-stretch">
-      <!-- 左侧功能导航（原顶部 navbar 移到此处） -->
-      <aside class="col-12 col-md-3 col-lg-2 app-sidebar bg-primary-subtle border-end min-vh-100">
-        <div class="sticky-top p-3">
+      <!-- 左侧功能导航（独立卡片形态：纯菜单，不含账号区） -->
+      <aside class="col-12 col-md-3 col-lg-2 app-sidebar min-vh-100">
+        <div class="sticky-top sidebar-card">
           <a class="navbar-brand d-flex align-items-center gap-2 px-2 mb-4" href="/pages/home/index.html">
             <i class="bi bi-signpost-split"></i><span>旅途推荐</span>
           </a>
-          <div class="small text-uppercase text-muted px-3 mb-2">功能菜单</div>
+          <div class="nav-caption px-3 mb-2">功能菜单</div>
           <div class="nav flex-column" id="main-nav">
             <a class="nav-link" href="/pages/home/index.html"><i class="bi bi-house me-2"></i>首页</a>
             <a class="nav-link" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-2"></i>偏好问卷</a>
@@ -25,12 +25,13 @@
             <a class="nav-link" href="/pages/favorites/index.html"><i class="bi bi-star me-2"></i>路线收藏</a>
             <a class="nav-link" href="/pages/admin/index.html"><i class="bi bi-sliders me-2"></i>管理后台</a>
           </div>
-          <hr />
-          <div class="small text-uppercase text-muted px-3 mb-2">账号</div>
-          <!-- 登录状态区：由 src/ts/bootstrap.ts 根据当前用户动态渲染 -->
-          <div class="nav flex-column" id="auth-nav"></div>
         </div>
       </aside>
 
-      <!-- 右侧内容区 -->
-      <div class="col app-content bg-body-tertiary d-flex flex-column min-vh-100">
+      <!-- 右侧内容区（col-12：窄屏时独占一行，避免被 .col 的 flex-basis:0 挤成 0 宽） -->
+      <div class="col-12 col-md app-content d-flex flex-column min-vh-100">
+        <!-- 账号组件：登录态放在右上角的独立小卡片里（不再占用左侧导航底部），
+             由 src/ts/bootstrap.ts 根据当前用户动态渲染 -->
+        <div class="app-topbar">
+          <div class="account-widget" id="account-widget"></div>
+        </div>

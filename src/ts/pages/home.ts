@@ -1,54 +1,85 @@
 /**
- * 首页模块：数据概览、我的画像、热门玩法入口、城市定位/搜索（切换城市联动全局数据）
+ * 首页模块：城市搜索切换、数据概览、出游画像、大家都在玩
+ *
+ * 本页只做减法后的极简交互：
+ * - 城市搜索（切城市后景点/玩法联动，仅用提示条反馈，不再展示地图与定位按钮）
+ * - 统计只展示「可玩景点」「我的画像」两项
  */
 import $ from 'jquery'
 import { storage } from '../storage'
 import { getTagRanking, getLatestProfile, getPlayRanking } from '../profile'
 import { PLAYS } from '../mockData'
-import { locateCurrentCity, searchCity, fetchCitySpots } from '../city'
-import { isMapConfigured, renderCityMap, mapUnavailableHtml, resetMap } from '../amap'
+import { searchCity, fetchCitySpots } from '../city'
+import { BUILTIN_CITIES } from '../cities'
+import { isMapConfigured, renderCityMap, mapUnavailableHtml } from '../amap'
+import { STORAGE_KEYS } from '../types'
 import type { CityInfo } from '../types'
 
-/** 城市地图清理函数（只有一个实例，切换城市时销毁旧的） */
-let cleanupCityMap: (() => void) | null = null
 /** 城市搜索防抖与并发序号 */
 let citySearchTimer: number | undefined
 let citySearchSeq = 0
+/** 城市地图清理函数（切换城市时销毁旧实例） */
+let cleanupCityMap: (() => void) | null = null
 
 export function initHome(): void {
-  // 恢复上次选中的城市（默认广州），并把景点库对齐到该城市
-  const saved = storage.getCity()
-  if (saved && saved.name !== '广州市') {
-    // 对齐景点库：内置城市直接切；非内置走 POI（异步，先渲染城市名）
-    const builtin = storage.switchCitySpots(saved.name)
-    if (!builtin) {
-      fetchCitySpots(saved).then((spots) => {
-        if (spots) storage.saveSpots(spots)
-        renderAll()
-      })
-    }
-  }
+  const city = resolveCityOnLoad()
   renderAll()
-  initCityPicker()
+  initCitySearch()
+  // 地图预览：进入页面先渲染当前城市（不滚动页面）
+  renderCity(city, false)
 }
 
-/** 按当前数据渲染首页主体（统计、画像、玩法、城市徽章） */
+/**
+ * 载入时确定当前城市，并让景点库与之对齐。
+ *
+ * 之所以要「对齐」：城市记录缺失（旧数据、或新浏览器只读到文件里的景点）时，
+ * 直接按广州渲染会出现「标签写广州、景点却是别的城市」的错位。
+ */
+function resolveCityOnLoad(): CityInfo {
+  const saved = storage.getCity()
+  const spots = storage.getSpots()
+  // 没有城市记录时从景点库推断（景点数据本身就带 city 字段）
+  const name = saved?.name ?? spots[0]?.city ?? '广州市'
+  const meta = BUILTIN_CITIES.find((c) => c.name === name)
+  const city: CityInfo =
+    saved ?? {
+      name,
+      lng: meta?.lng ?? spots[0]?.lng ?? 113.2644,
+      lat: meta?.lat ?? spots[0]?.lat ?? 23.1291,
+      adcode: meta?.adcode,
+    }
+  if (!saved) storage.setCity(city)
+
+  // 景点库与城市不一致时对齐：内置城市用精细库，非内置城市补拉 POI
+  if (spots[0]?.city !== name) {
+    const builtin = storage.switchCitySpots(name)
+    if (!builtin) {
+      fetchCitySpots(city)
+        .then((next) => {
+          if (next) storage.saveSpots(next)
+          renderAll()
+        })
+        .catch(() => void 0)
+    }
+  }
+  return city
+}
+
+/** 按当前数据渲染首页主体（统计、画像、玩法） */
 function renderAll(): void {
   const spots = storage.getSpots()
   const profiles = storage.getProfiles()
-  const routes = storage.getRoutes()
-  const favorites = storage.getFavorites()
-  const city = storage.getCity()
 
   $('#stat-spots').text(spots.length)
   $('#stat-profiles').text(profiles.length)
-  $('#stat-routes').text(routes.length)
-  $('#stat-favorites').text(favorites.length)
 
-  // hero 城市名
-  const cityName = city?.name ?? '广州'
-  $('#hero-city-name').text(cityName.replace(/市$/, ''))
-  setCurrentCityBadge(cityName)
+  // 城市名回填到搜索框：这是页面上唯一显示当前城市的位置
+  const cityName = storage.currentCityName()
+  const $input = $('#city-search-input')
+  if (!$input.val()) $input.val(cityName)
+  // 数据卡上的城市标签：让「可玩景点」这个数字明确属于当前城市
+  const cityLabel = document.getElementById('stat-city')
+  if (cityLabel) cityLabel.textContent = cityName
 
   // 渲染最新画像
   const profile = getLatestProfile(profiles)
@@ -81,7 +112,7 @@ function renderAll(): void {
     $('#home-profile-box').addClass('d-none')
   }
 
-  // 热门玩法：按当前城市景点覆盖数排序
+  // 大家都在玩：按当前城市景点覆盖数排序
   const ranked = PLAYS.map((play) => ({
     ...play,
     count: spots.filter((s) => s.plays?.includes(play.id)).length,
@@ -98,36 +129,10 @@ function renderAll(): void {
       )
       .join(''),
   )
-
-  // 卡片依次淡入
-  $('.home-card').css('opacity', 0).each(function (index) {
-    $(this)
-      .delay(index * 60)
-      .animate({ opacity: 1 }, 260)
-  })
 }
 
-/** 初始化首页城市定位 / 搜索（位置入口） */
-function initCityPicker(): void {
-  // 定位按钮
-  $('#city-locate-btn').on('click', function () {
-    const $btn = $(this)
-    $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>定位中…')
-    locateCurrentCity()
-      .then((city) => {
-        switchToCity(city)
-        showCityNotice(`已定位到 ${city.name}${city.fromLocation ? '（本机位置）' : '（IP 定位）'}，景点与玩法已同步更新`)
-      })
-      .catch((err: Error) => {
-        console.warn('[city] 定位失败：', err)
-        showCityNotice(err.message || '定位失败，请用搜索框手动选择城市')
-      })
-      .finally(() => {
-        $btn.prop('disabled', false).html('<i class="bi bi-crosshair"></i> 定位')
-      })
-  })
-
-  // 搜索输入（防抖 + 实时联想下拉）
+/** 绑定城市搜索（防抖联想 + 回车触发） */
+function initCitySearch(): void {
   $('#city-search-input')
     .on('input', function () {
       const kw = String($(this).val() ?? '')
@@ -148,20 +153,12 @@ function initCityPicker(): void {
       }
     })
     .on('blur', () => {
+      // 延迟隐藏，让点击联想项先触发
       window.setTimeout(hideSuggest, 200)
     })
-
-  // 收起城市地图
-  $('#city-map-close').on('click', () => {
-    $('#city-map-card').addClass('d-none')
-    cleanupCityMap?.()
-    cleanupCityMap = null
-    const el = document.getElementById('city-map')
-    if (el) resetMap(el)
-  })
 }
 
-/** 执行城市搜索（带序号防止旧结果覆盖新结果） */
+/** 执行城市搜索（序号防止旧结果覆盖新结果） */
 function runCitySearch(kw: string): void {
   const seq = ++citySearchSeq
   searchCity(kw)
@@ -196,7 +193,6 @@ function renderSuggest(cities: CityInfo[]): void {
         .join(''),
     )
 
-  // 选择联想项
   $list.off('click', '.city-suggest-item').on('click', '.city-suggest-item', function () {
     const city: CityInfo = {
       name: String($(this).data('name')),
@@ -204,10 +200,8 @@ function renderSuggest(cities: CityInfo[]): void {
       lat: Number($(this).data('lat')),
       adcode: String($(this).data('adcode') ?? ''),
     }
-    $('#city-search-input').val(city.name)
     hideSuggest()
     switchToCity(city)
-    showCityNotice(`已切换到 ${city.name}，景点与玩法已同步更新`)
   })
 }
 
@@ -215,51 +209,53 @@ function hideSuggest(): void {
   $('#city-search-suggest').addClass('d-none').empty()
 }
 
-/** 切换到城市：更新徽章/hero、切换景点库（内置直接切，非内置 POI 兜底）、渲染地图 */
+/** 切换城市：写本地、切景点库（内置直接切，非内置 POI 兜底）、刷新统计 */
 function switchToCity(city: CityInfo): void {
-  setCurrentCityBadge(city.name)
-  $('#hero-city-name').text(city.name.replace(/市$/, ''))
   storage.setCity({ ...city, updatedAt: new Date().toISOString() })
+  $('#city-search-input').val(city.name)
 
-  // 1) 内置城市：直接切景点库，同步首页统计与玩法
+  // 1) 内置城市：直接切景点库
   const builtin = storage.switchCitySpots(city.name)
   if (builtin) {
     renderAll()
-    renderCity(city)
+    renderCity(city, true)
+    showCityNotice(`已切换到 ${city.name}，景点与玩法已同步更新`)
     return
   }
 
-  // 2) 非内置城市：POI 拉取兜底
-  setCityMapLoading(true)
+  // 2) 非内置城市：高德 POI 兜底
   fetchCitySpots(city)
     .then((spots) => {
       if (spots) {
         storage.saveSpots(spots)
-        localStorage.removeItem('travel_routes')
-        localStorage.removeItem('travel_favorites')
-        renderAll()
+        // 旧路线/收藏是旧城市景点的快照，切城市后失效
+        localStorage.removeItem(STORAGE_KEYS.ROUTES)
+        localStorage.removeItem(STORAGE_KEYS.FAVORITES)
       }
-      renderCity(city)
+      renderAll()
+      renderCity(city, true)
+      showCityNotice(`已切换到 ${city.name}，景点与玩法已同步更新`)
     })
     .catch((err: Error) => {
       console.warn('[city] 景点拉取失败：', err)
-      renderCity(city)
+      // 景点没拉到也把地图视野切到该城市，至少位置是对的
+      renderCity(city, true)
+      showCityNotice(`${city.name} 的景点暂时拉取失败，换个城市试试`)
     })
 }
 
-/** 在城市地图卡片里渲染城市中心 */
-function renderCity(city: CityInfo): void {
+/** 在页面中间的地图段落里渲染城市中心（scroll=true 时把地图滚入视野） */
+function renderCity(city: CityInfo, scroll = false): void {
   const el = document.getElementById('city-map')
   if (!el) return
 
-  $('#city-map-card').removeClass('d-none')
-  $('#city-map-name').text(city.name)
+  const nameLabel = document.getElementById('city-map-name')
+  if (nameLabel) nameLabel.textContent = city.name
   setCityMapLoading(true)
 
   if (!isMapConfigured()) {
     el.innerHTML = mapUnavailableHtml('MAP_KEY_NOT_CONFIGURED')
     setCityMapLoading(false)
-    $('#city-map-card')[0]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     return
   }
 
@@ -271,7 +267,7 @@ function renderCity(city: CityInfo): void {
     .then((cleanup) => {
       cleanupCityMap = cleanup
       setCityMapLoading(false)
-      $('#city-map-card')[0]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      if (scroll) document.getElementById('city-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     })
     .catch((err: Error) => {
       console.error('[city] 地图渲染失败：', err)
@@ -280,25 +276,23 @@ function renderCity(city: CityInfo): void {
     })
 }
 
-function setCurrentCityBadge(name: string): void {
-  $('#city-current-badge').html(`<i class="bi bi-pin me-1"></i>${escapeHtml(name)}`)
-}
-
 function setCityMapLoading(show: boolean): void {
   const $loading = $('#city-map-loading')
   if (show) $loading.removeClass('d-none').addClass('d-flex')
   else $loading.addClass('d-none').removeClass('d-flex')
 }
 
-/** 显示一条短暂的提示 */
+/** 轻量提示条（放在横幅卡片内部、操作区下方，不打断网格布局） */
 function showCityNotice(msg: string): void {
   const $notice = $('#city-notice')
   if (!$notice.length) {
-    $('<div class="alert alert-info alert-dismissible fade show small py-2 mt-2" role="alert" id="city-notice"></div>').insertAfter(
-      '#city-search-wrap',
+    $('<div class="alert alert-info alert-dismissible fade show small py-2 mt-3 mb-0" role="alert" id="city-notice"></div>').appendTo(
+      '.widget-hero .card-body',
     )
   }
-  $('#city-notice').html(`${escapeHtml(msg)}<button type="button" class="btn-close py-1" data-bs-dismiss="alert" aria-label="关闭"></button>`)
+  $('#city-notice').html(
+    `${escapeHtml(msg)}<button type="button" class="btn-close py-1" data-bs-dismiss="alert" aria-label="关闭"></button>`,
+  )
   window.setTimeout(() => $('#city-notice').remove(), 4000)
 }
 

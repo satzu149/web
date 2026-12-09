@@ -4,9 +4,16 @@
   <div class="d-flex justify-content-between align-items-end mb-3">
     <div>
       <h1 class="h3 mb-1"><i class="bi bi-star me-2"></i>我的路线收藏</h1>
-      <p class="text-muted mb-0">已收藏 <strong id="fav-count" class="text-warning">0</strong> 条路线，收藏数据保存在浏览器本地。</p>
+      <p class="text-muted mb-0">已收藏 <strong id="fav-count" class="text-warning">0</strong> 条路线，收藏属于账号数据，登录后跨浏览器同步。</p>
     </div>
     <a href="/pages/routes/index.html" class="btn btn-outline-primary btn-sm"><i class="bi bi-magic me-1"></i>生成新路线</a>
+  </div>
+
+  <!-- 未登录：收藏是账号数据，先引导登录 -->
+  <div class="alert alert-warning d-none" id="fav-login-hint">
+    <i class="bi bi-person-lock me-2"></i>收藏会保存到你的账号下。请先
+    <a href="/pages/login/index.html" class="alert-link">登录</a>或
+    <a href="/pages/register/index.html" class="alert-link">注册</a>后查看自己的收藏。
   </div>
 
   <div class="row g-3" id="favorite-list"></div>

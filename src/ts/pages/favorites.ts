@@ -7,6 +7,7 @@ import { STRATEGY_LABEL, STRATEGY_DESC } from '../types'
 import { storage } from '../storage'
 import { isMapConfigured, mapUnavailableHtml, resetMap, DAY_COLORS } from '../amap'
 import { mountRouteMapPanel, type RouteMapPanel } from '../routeMapPanel'
+import { currentUser } from '../auth'
 
 /** 当前弹窗中展示的路线 */
 let detailRoute: Route | null = null
@@ -162,6 +163,15 @@ function setMapLoading(show: boolean): void {
 
 /** 渲染收藏列表 */
 function renderFavorites(): void {
+  // 收藏属于账号数据：未登录时不显示任何列表，改为引导登录
+  if (!currentUser()) {
+    $('#fav-login-hint').removeClass('d-none')
+    $('#fav-count').text(0)
+    $('#favorite-list').empty()
+    return
+  }
+  $('#fav-login-hint').addClass('d-none')
+
   const favorites = storage.getFavorites()
   $('#fav-count').text(favorites.length)
   const $list = $('#favorite-list')

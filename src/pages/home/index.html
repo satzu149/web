@@ -1,102 +1,120 @@
-<xq-include file="/partials/header.html" title="旅途推荐 - 广州热门玩法路线推荐" docClass="page-home"></xq-include>
+<xq-include file="/partials/header.html" title="旅途推荐 - 想去哪玩，来找旅途" docClass="page-home"></xq-include>
 
-<main class="container py-5">
-  <div class="p-4 p-lg-5 mb-4 rounded-3 xq-hero">
-    <div class="container-fluid py-2">
-      <h1 class="display-5 fw-bold">旅游，该去哪玩？来找旅途！！</h1>
-      <p class="lead mt-3">定位或搜索你的城市，说说你想玩什么——Citywalk、落日机位、咖啡探店、夜市扫街——系统按你的偏好和玩法，把这<span class="text-primary-emphasis fw-semibold" id="hero-city-name">广州</span>串成三条可以直接照着走的路线。</p>
+<main class="container-fluid px-4 pb-4 pt-2">
+  <!-- 全部模块都是独立小组件卡片：24px 圆角 + 24px 网格间距 + 顶部 2px 金色细线 -->
+  <div class="widget-grid">
+    <!-- ===== 大横幅：只留标题、搜索框与主按钮 ===== -->
+    <section class="card widget-card widget-hero">
+      <div class="card-body p-4 p-lg-5">
+        <h1 class="widget-title display-6 fw-bold mb-4">
+          <svg class="saber-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 2.4 21.6 12 12 21.6 2.4 12Z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linejoin="round"
+            />
+            <path d="M12 7.4 16.6 12 12 16.6 7.4 12Z" fill="currentColor" opacity=".5" />
+          </svg>
+          旅游，该去哪玩？<span class="is-gold">来找旅途！！</span>
+        </h1>
 
-      <!-- 城市定位 / 搜索（位置入口） -->
-      <div class="row g-2 align-items-end mt-3">
-        <div class="col-12 col-sm-auto">
-          <label class="form-label small text-muted mb-1" for="city-search-input"><i class="bi bi-geo-alt-fill me-1"></i>所在城市</label>
-          <div id="city-search-wrap" class="position-relative">
-            <div class="input-group">
-              <input type="search" class="form-control" id="city-search-input" placeholder="搜索城市，如深圳、成都…" autocomplete="off">
-              <button class="btn btn-outline-primary" type="button" id="city-locate-btn" title="定位我的位置">
-                <i class="bi bi-crosshair"></i> 定位
-              </button>
+        <div class="widget-hero-actions">
+          <div id="city-search-wrap">
+            <div class="input-group saber-search">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input
+                type="search"
+                class="form-control"
+                id="city-search-input"
+                placeholder="搜索城市，如广州、深圳、成都…"
+                aria-label="搜索城市"
+                autocomplete="off"
+              />
             </div>
-            <div class="list-group position-absolute mt-1 start-0 w-100 shadow-sm d-none" id="city-search-suggest" style="z-index:1050;"></div>
+            <div class="list-group position-absolute mt-2 start-0 w-100 d-none shadow-sm" id="city-search-suggest"></div>
           </div>
-        </div>
-        <div class="col-12 col-sm-auto">
-          <div class="small text-muted mb-1">&nbsp;</div>
-          <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2" id="city-current-badge"><i class="bi bi-pin me-1"></i>广州</span>
-        </div>
-      </div>
-
-      <div class="d-flex flex-wrap gap-2 mt-4">
-        <a class="btn btn-primary btn-lg" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-1"></i>说说我的偏好</a>
-        <a class="btn btn-outline-primary btn-lg" href="/pages/spots/index.html"><i class="bi bi-geo-alt me-1"></i>先逛景点</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- 城市地图展示（定位/搜索到的城市中心） -->
-  <div class="card shadow-sm mb-4 d-none" id="city-map-card">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-      <h5 class="card-title mb-0"><i class="bi bi-map me-2"></i>当前位置 · <span id="city-map-name">—</span></h5>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="city-map-close" title="收起"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <div class="card-body p-0 position-relative">
-      <div id="city-map" style="width:100%;height:360px;" class="rounded-bottom"></div>
-      <div id="city-map-loading"
-           class="position-absolute top-0 start-0 w-100 h-100 d-none flex-column align-items-center justify-content-center text-muted small bg-white bg-opacity-75 rounded-bottom"
-           style="pointer-events:none;">
-        <span class="spinner-border spinner-border-sm mb-2"></span>
-        地图加载中…
-      </div>
-    </div>
-    <div class="card-footer bg-white small text-muted">
-      <i class="bi bi-info-circle me-1"></i>这是你定位/搜索到的城市，地图仅作位置展示。景点与路线推荐目前覆盖广州，可切换城市地图查看位置。
-    </div>
-  </div>
-
-  <!-- 数据概览 -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-primary" id="stat-spots">0</div><div class="text-muted small">可玩景点</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-success" id="stat-profiles">0</div><div class="text-muted small">我的画像</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-warning" id="stat-routes">0</div><div class="text-muted small">已生成路线</div></div></div>
-    <div class="col-6 col-md-3"><div class="card home-card shadow-sm text-center py-3"><div class="fs-2 fw-bold text-danger" id="stat-favorites">0</div><div class="text-muted small">收藏路线</div></div></div>
-  </div>
-
-  <div class="row g-4">
-    <!-- 我的画像 -->
-    <div class="col-lg-7">
-      <div class="card shadow-sm h-100 home-card">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h5 class="card-title mb-0"><i class="bi bi-person-badge me-2"></i>我的出游画像</h5>
-          <a href="/pages/questionnaire/index.html" class="btn btn-sm btn-outline-primary">重新填写</a>
-        </div>
-        <div class="card-body d-flex flex-column">
-          <div id="home-profile-empty" class="alert alert-light border text-center mb-0 flex-grow-1 d-flex flex-column align-items-center justify-content-center">
-            <i class="bi bi-clipboard fs-1 mb-2 text-muted"></i>
-            还没有画像，先花一分钟说说你想怎么玩。
-          </div>
-          <div id="home-profile-box" class="d-none">
-            <p id="home-profile-summary" class="mb-3"></p>
-            <div id="home-profile-tags" class="mb-3"></div>
-            <div class="small text-muted mb-1">想玩的玩法</div>
-            <div id="home-profile-plays" class="mb-3"></div>
-            <a href="/pages/routes/index.html" class="btn btn-primary mt-2"><i class="bi bi-magic me-1"></i>生成我的路线</a>
-          </div>
+          <a class="btn btn-primary" href="/pages/questionnaire/index.html">
+            <i class="bi bi-clipboard-check me-1"></i>说说我的偏好
+          </a>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- 热门玩法 -->
-    <div class="col-lg-5">
-      <div class="card shadow-sm h-100 home-card">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-          <h5 class="card-title mb-0"><i class="bi bi-fire me-2 text-danger"></i>现在大家都在玩</h5>
-          <a href="/pages/spots/index.html" class="small text-decoration-none">全部景点 <i class="bi bi-arrow-right"></i></a>
+    <!-- ===== 宝具面板：数据卡用皇家蓝底 + 金色大数字；数字即入口，点击跳到对应功能 ===== -->
+    <section class="card widget-card widget-vessel">
+      <div class="card-body py-4">
+        <div class="vessel-head">
+          <span class="vessel-city"><i class="bi bi-geo-alt me-1"></i><span id="stat-city">广州市</span></span>
+          <span class="vessel-hint">点击数字查看</span>
         </div>
-        <div class="card-body">
-          <div id="home-plays" class="d-flex flex-wrap gap-2"></div>
+        <div class="vessel-grid">
+          <a class="vessel-item" href="/pages/spots/index.html" title="查看当前城市的景点">
+            <div class="vessel-num" id="stat-spots">0</div>
+            <div class="vessel-label">可玩景点</div>
+          </a>
+          <a class="vessel-item" href="/pages/questionnaire/index.html" title="查看或修改我的出游画像">
+            <div class="vessel-num" id="stat-profiles">0</div>
+            <div class="vessel-label">我的画像</div>
+          </a>
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- ===== 城市地图（页面中间一整段，跟随当前城市） ===== -->
+    <section class="card widget-card widget-map" id="city-map-card">
+      <div class="widget-card-head">
+        <h2 class="widget-card-title"><i class="bi bi-map"></i>城市地图 · <span id="city-map-name">广州</span></h2>
+        <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3" id="city-map-status">高德地图</span>
+      </div>
+      <div class="widget-map-body">
+        <div id="city-map" class="saber-map-canvas"></div>
+        <div
+          id="city-map-loading"
+          class="position-absolute top-0 start-0 w-100 h-100 d-none flex-column align-items-center justify-content-center text-muted small bg-white bg-opacity-75"
+        >
+          <span class="spinner-border spinner-border-sm mb-2"></span>
+          地图加载中…
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 两个大面板：右上角 5% 金色菱形纹章 ===== -->
+    <section class="card widget-card widget-panel">
+      <div class="widget-card-head">
+        <h2 class="widget-card-title"><i class="bi bi-person-badge"></i>出游画像</h2>
+        <a href="/pages/questionnaire/index.html" class="btn btn-sm btn-outline-primary">重新填写</a>
+      </div>
+      <div class="card-body d-flex flex-column pt-0">
+        <div
+          id="home-profile-empty"
+          class="widget-empty flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center"
+        >
+          <i class="bi bi-clipboard fs-2 mb-2 text-secondary"></i>
+          还没有画像，先花一分钟说说你想怎么玩。
+        </div>
+        <div id="home-profile-box" class="d-none">
+          <p id="home-profile-summary" class="mb-3"></p>
+          <div id="home-profile-tags" class="mb-3"></div>
+          <div class="widget-subhead mb-1">想玩的玩法</div>
+          <div id="home-profile-plays" class="mb-3"></div>
+          <a href="/pages/routes/index.html" class="btn btn-primary">
+            <i class="bi bi-magic me-1"></i>生成我的路线
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card widget-card widget-panel">
+      <div class="widget-card-head">
+        <h2 class="widget-card-title"><i class="bi bi-fire"></i>大家都在玩</h2>
+        <a href="/pages/spots/index.html" class="widget-link">全部景点 <i class="bi bi-arrow-right"></i></a>
+      </div>
+      <div class="card-body pt-0">
+        <div id="home-plays" class="d-flex flex-wrap gap-2"></div>
+      </div>
+    </section>
   </div>
 </main>
 

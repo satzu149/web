@@ -17,9 +17,9 @@
  * hydrate 会静默降级为纯 localStorage，同时在后台页提供 XML 导出/导入兜底。
  */
 
-import type { Spot, User, Profile, Route, Favorite, RouteTemplate, DayPlan, Strategy } from './types'
+import type { Spot, User, Profile, Route, Favorite, RouteTemplate, DayPlan, Strategy, CityInfo } from './types'
 import { STORAGE_KEYS } from './types'
-import { storage } from './storage'
+import { storage, userScopedKey } from './storage'
 
 /** 服务端接口 */
 const API = '/api/store'
@@ -100,8 +100,21 @@ function userXml(user: User, indent: string): string {
   return `${indent}<user ${attrs}/>`
 }
 
-function profileXml(profile: Profile, indent: string): string {
+/** 当前城市（首页搜索/定位选中的城市），跨浏览器保持一致 */
+function cityXml(city: CityInfo, indent: string): string {
   const attrs = [
+    `name="${esc(city.name)}"`,
+    `lng="${city.lng}"`,
+    `lat="${city.lat}"`,
+    `adcode="${esc(city.adcode ?? '')}"`,
+    `updated-at="${esc(city.updatedAt ?? '')}"`,
+  ].join(' ')
+  return `${indent}<city ${attrs}/>`
+}
+
+function profileXml(profile: Profile, indent: string, owner = ''): string {
+  const attrs = [
+    owner ? `owner="${esc(owner)}"` : '',
     `id="${esc(profile.id)}"`,
     `name="${esc(profile.name)}"`,
     `days="${profile.days}"`,
@@ -109,7 +122,9 @@ function profileXml(profile: Profile, indent: string): string {
     `pace="${esc(profile.pace)}"`,
     `companion="${esc(profile.companion)}"`,
     `created-at="${esc(profile.createdAt)}"`,
-  ].join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
   const pad = indent + '  '
   const prefs = Object.entries(profile.preferences ?? {})
     .map(([tag, weight]) => `<pref tag="${esc(tag)}">${weight}</pref>`)
@@ -143,8 +158,9 @@ function dayXml(day: DayPlan, indent: string): string {
     .join('\n')
 }
 
-function routeXml(route: Route, indent: string): string {
+function routeXml(route: Route, indent: string, owner = ''): string {
   const attrs = [
+    owner ? `owner="${esc(owner)}"` : '',
     `id="${esc(route.id)}"`,
     `name="${esc(route.name)}"`,
     `strategy="${esc(route.strategy)}"`,
@@ -155,7 +171,9 @@ function routeXml(route: Route, indent: string): string {
     `match-score="${route.matchScore}"`,
     `hot-spot-count="${route.hotSpotCount ?? 0}"`,
     `created-at="${esc(route.createdAt)}"`,
-  ].join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
   const pad = indent + '  '
   // 玩法命中名是中文展示名，直接作为元素文本
   const hits = (route.playHits ?? []).map((h) => `<hit>${esc(h)}</hit>`).join('')
@@ -196,9 +214,10 @@ export function dumpStoreXml(): string {
   const users = storage.getUsers()
   const currentUser = storage.getCurrentUser()
   const spots = storage.getSpots()
-  const profiles = storage.getProfiles()
-  const routes = storage.getRoutes()
-  const favorites = storage.getFavorites()
+  // 触发一次读取：把旧版全局个人数据迁移到当前用户名下（若有）
+  storage.getProfiles()
+  storage.getRoutes()
+  storage.getFavorites()
   const templates = storage.getTemplates()
 
   const lines: string[] = []
@@ -213,21 +232,30 @@ export function dumpStoreXml(): string {
   if (currentUser) lines.push(userXml(currentUser, '    '))
   lines.push('  </current-user>')
 
+  // 当前城市：只存一份，保证换浏览器/换端口时「城市标签」和「景点库」不会错位
+  const city = storage.getCity()
+  if (city) lines.push(cityXml(city, '  '))
+
   lines.push('  <spots>')
   spots.forEach((s) => lines.push(spotXml(s, '    ')))
   lines.push('  </spots>')
 
+  // 个人数据按 owner（用户 id）分桶落盘：换账号/退出登录后不会串数据。
+  // fallbackOwner 只用于兜住「旧版无 owner 的全局数据」——
+  // 未登录时读不到这些数据，如果不落盘就会在文件里丢掉，因此归到当前用户（无则第一个用户）名下。
+  const fallbackOwner = currentUser?.id ?? users[0]?.id ?? ''
+
   lines.push('  <profiles>')
-  profiles.forEach((p) => lines.push(profileXml(p, '    ')))
+  dumpPersonal<Profile>(STORAGE_KEYS.PROFILES, fallbackOwner, (p, owner) => lines.push(profileXml(p, '    ', owner)))
   lines.push('  </profiles>')
 
   lines.push('  <routes>')
-  routes.forEach((r) => lines.push(routeXml(r, '    ')))
+  dumpPersonal<Route>(STORAGE_KEYS.ROUTES, fallbackOwner, (r, owner) => lines.push(routeXml(r, '    ', owner)))
   lines.push('  </routes>')
 
   lines.push('  <favorites>')
-  favorites.forEach((f) => {
-    lines.push(`    <favorite id="${esc(f.id)}" created-at="${esc(f.createdAt)}">`)
+  dumpPersonal<Favorite>(STORAGE_KEYS.FAVORITES, fallbackOwner, (f, owner) => {
+    lines.push(`    <favorite owner="${esc(owner)}" id="${esc(f.id)}" created-at="${esc(f.createdAt)}">`)
     lines.push(routeXml(f.route, '      '))
     lines.push('    </favorite>')
   })
@@ -239,6 +267,51 @@ export function dumpStoreXml(): string {
 
   lines.push('</travel-store>')
   return lines.join('\n') + '\n'
+}
+
+/** localStorage 里某个私有数据前缀下的所有 owner（即出现过数据的用户 id） */
+function ownersOf(base: string): string[] {
+  const owners = new Set<string>()
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i) ?? ''
+    if (key.startsWith(`${base}:`)) owners.add(key.slice(base.length + 1))
+  }
+  return [...owners]
+}
+
+/**
+ * 导出某一类个人数据：先按 owner 分桶输出，再补上旧版无 owner 的全局记录。
+ * 两段都按 id 去重，避免迁移期间同一份数据被写两次。
+ */
+function dumpPersonal<T extends { id: string }>(
+  base: string,
+  fallbackOwner: string,
+  emit: (item: T, owner: string) => void,
+): void {
+  const seen = new Set<string>()
+  for (const owner of ownersOf(base)) {
+    for (const item of readLocalList<T>(`${base}:${owner}`)) {
+      if (!item?.id || seen.has(item.id)) continue
+      seen.add(item.id)
+      emit(item, owner)
+    }
+  }
+  if (!fallbackOwner) return
+  for (const item of readLocalList<T>(base)) {
+    if (!item?.id || seen.has(item.id)) continue
+    seen.add(item.id)
+    emit(item, fallbackOwner)
+  }
+}
+
+/** 删除某个私有数据前缀下的全部本地键（XML 为唯一事实来源，回填前先清干净） */
+function clearScoped(base: string): void {
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i) ?? ''
+    if (key.startsWith(`${base}:`)) keys.push(key)
+  }
+  keys.forEach((k) => localStorage.removeItem(k))
 }
 
 // —— 解析 ——
@@ -399,6 +472,37 @@ function mergeInto<T extends { id: string }>(key: string, extras: T[]): boolean 
 }
 
 /**
+ * 把某个私有数据节点按 owner 分组写回 localStorage。
+ * 先清空该前缀下的旧键（XML 是唯一事实来源），再按 owner 逐个写入；
+ * 旧文件没有 owner 属性的记录，归属给 fallbackOwner（该 XML 里的当前用户）。
+ */
+function restoreScoped<T>(
+  base: string,
+  itemTag: string,
+  section: Element,
+  read: (el: Element) => T,
+  fallbackOwner: string,
+): void {
+  const owners = new Set<string>()
+  const groups = new Map<string, T[]>()
+  for (const el of childEls(section, itemTag)) {
+    const owner = attr(el, 'owner') || fallbackOwner
+    if (!owner) continue
+    owners.add(owner)
+    const value = read(el)
+    if (!value) continue
+    const list = groups.get(owner) ?? []
+    list.push(value)
+    groups.set(owner, list)
+  }
+  // 节点里一条记录都没有时不清理本地：宁可保留，也不要让「某个设备在未登录状态下
+  // 写了一次空集合」把别人已经存下的数据抹掉（这类覆盖很容易连锁丢数据）。
+  if (!owners.size) return
+  clearScoped(base)
+  owners.forEach((owner) => rawSet(`${base}:${owner}`, groups.get(owner) ?? []))
+}
+
+/**
  * 把 XML 回填到 localStorage。
  * 返回 false 表示 XML 无法解析或不是本项目的格式。
  *
@@ -428,6 +532,23 @@ export function restoreStoreXml(xml: string): boolean {
       else localStorage.removeItem(STORAGE_KEYS.CURRENT_USER)
     }
 
+    // 当前城市：节点缺失时不动本地（旧文件没有这段）
+    const cityEl = childEls(root, 'city')[0]
+    if (cityEl) {
+      const name = attr(cityEl, 'name')
+      if (name) {
+        rawSet(STORAGE_KEYS.CITY, {
+          name,
+          lng: numAttr(cityEl, 'lng'),
+          lat: numAttr(cityEl, 'lat'),
+          adcode: attr(cityEl, 'adcode'),
+          updatedAt: attr(cityEl, 'updated-at'),
+        })
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.CITY)
+      }
+    }
+
     // 景点节点缺失时不覆盖：让 storage 用默认景点库初始化（首次迁移场景）
     const spotsNode = root.querySelector('spots')
     if (spotsNode) {
@@ -435,26 +556,38 @@ export function restoreStoreXml(xml: string): boolean {
       if (list.length) rawSet(STORAGE_KEYS.SPOTS, list)
     }
 
+    // 旧文件里的个人记录没有 owner 属性：归属给这份 XML 的当前用户；
+    // 连当前用户都没有（例如已退出登录）时归到第一个账号，避免数据被丢掉。
+    const currentUserEl = root.querySelector('current-user')
+    const usersEl = root.querySelector('users')
+    const firstUserEl = usersEl ? childEls(usersEl, 'user')[0] : undefined
+    const legacyOwner =
+      (currentUserEl ? attr(childEls(currentUserEl, 'user')[0] ?? currentUserEl, 'id') : '') ||
+      (firstUserEl ? attr(firstUserEl, 'id') : '')
+
     const profilesNode = root.querySelector('profiles')
-    if (profilesNode) rawSet(STORAGE_KEYS.PROFILES, childEls(profilesNode, 'profile').map(readProfile))
+    if (profilesNode) {
+      restoreScoped<Profile>(STORAGE_KEYS.PROFILES, 'profile', profilesNode, readProfile, legacyOwner)
+    }
 
     const routesNode = root.querySelector('routes')
-    if (routesNode) rawSet(STORAGE_KEYS.ROUTES, childEls(routesNode, 'route').map(readRoute))
+    if (routesNode) {
+      restoreScoped<Route>(STORAGE_KEYS.ROUTES, 'route', routesNode, readRoute, legacyOwner)
+    }
 
     const favsNode = root.querySelector('favorites')
     if (favsNode) {
-      rawSet(
+      restoreScoped<Favorite | null>(
         STORAGE_KEYS.FAVORITES,
-        childEls(favsNode, 'favorite')
-          .map((favEl) => {
-            const routeEl = childEls(favEl, 'route')[0]
-            return {
-              id: attr(favEl, 'id'),
-              createdAt: attr(favEl, 'created-at'),
-              route: routeEl ? readRoute(routeEl) : null,
-            }
-          })
-          .filter((f): f is Favorite => Boolean(f.route)),
+        'favorite',
+        favsNode,
+        (favEl) => {
+          const routeEl = childEls(favEl, 'route')[0]
+          return routeEl
+            ? { id: attr(favEl, 'id'), createdAt: attr(favEl, 'created-at'), route: readRoute(routeEl) }
+            : null
+        },
+        legacyOwner,
       )
     }
 
@@ -485,19 +618,31 @@ export async function hydrate(): Promise<DataSource> {
       const xml = await res.text()
       // 回填前先留一份本地快照，用于合并「文件里还没有、但本地刚产生」的记录
       const localUsers = readLocalList<User>(STORAGE_KEYS.USERS)
-      const localProfiles = readLocalList<Profile>(STORAGE_KEYS.PROFILES)
-      const localRoutes = readLocalList<Route>(STORAGE_KEYS.ROUTES)
-      const localFavorites = readLocalList<Favorite>(STORAGE_KEYS.FAVORITES)
+      // 路线/收藏按当前账号分桶，合并也只能在同一个桶里做
+      const uidBefore = (() => {
+        try {
+          return (JSON.parse(localStorage.getItem(STORAGE_KEYS.CURRENT_USER) ?? 'null') as User | null)?.id ?? null
+        } catch {
+          return null
+        }
+      })()
+      const routesKey = userScopedKey(STORAGE_KEYS.ROUTES, uidBefore)
+      const favoritesKey = userScopedKey(STORAGE_KEYS.FAVORITES, uidBefore)
+      const localRoutes = routesKey ? readLocalList<Route>(routesKey) : []
+      const localFavorites = favoritesKey ? readLocalList<Favorite>(favoritesKey) : []
 
       if (restoreStoreXml(xml)) {
         lastXml = xml
         source = 'server'
 
-        const merged =
-          mergeInto(STORAGE_KEYS.USERS, localUsers) ||
-          mergeInto(STORAGE_KEYS.PROFILES, localProfiles) ||
-          mergeInto(STORAGE_KEYS.ROUTES, localRoutes) ||
-          mergeInto(STORAGE_KEYS.FAVORITES, localFavorites)
+        // 画像不做本地合并：问卷提交现在是「原位更新同一份画像」，
+        // 文件才是唯一事实来源；若把本地残留的旧画像合并回来，
+        // 后台/文件里删掉的画像会在刷新后又复活。
+        // 其余记录仍合并，避免「刚写入还没回写就刷新」时丢数据。
+        const mergedUsers = mergeInto(STORAGE_KEYS.USERS, localUsers)
+        const mergedRoutes = routesKey ? mergeInto(routesKey, localRoutes) : false
+        const mergedFavorites = favoritesKey ? mergeInto(favoritesKey, localFavorites) : false
+        const merged = mergedUsers || mergedRoutes || mergedFavorites
 
         // 文件里没有景点数据（首次迁移）或需要合并时，补一次全量写回
         if (merged || !/<spots>[\s\S]*?<spot\s/.test(xml)) {

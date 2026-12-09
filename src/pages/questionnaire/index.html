@@ -9,6 +9,13 @@
     <a href="/pages/home/index.html" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>返回首页</a>
   </div>
 
+  <!-- 未登录：画像属于账号数据，先引导登录 -->
+  <div class="alert alert-warning d-none" id="q-login-hint">
+    <i class="bi bi-person-lock me-2"></i>画像会保存到你的账号下。请先
+    <a href="/pages/login/index.html" class="alert-link">登录</a>或
+    <a href="/pages/register/index.html" class="alert-link">注册</a>，再填写问卷。
+  </div>
+
   <form id="questionnaire-form" novalidate>
     <div class="row g-4">
       <div class="col-lg-8">
@@ -87,6 +94,11 @@
           <div class="card-header bg-white"><h5 class="card-title mb-0">提交</h5></div>
           <div class="card-body">
             <div class="alert alert-danger d-none" id="form-alert"></div>
+            <!-- 已带出上次画像时显示：直接改要改的部分再提交，不必从头填 -->
+            <div class="alert alert-light border small d-none" id="edit-hint">
+              <i class="bi bi-arrow-repeat me-1"></i>已带出上次填写的画像，改完直接提交即可。
+              <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" id="reset-form">清空重填</button>
+            </div>
             <p class="text-muted small">提交后将自动构建用户画像，并跳转到智能路线页生成三套行程方案。</p>
             <button type="submit" class="btn btn-primary w-100" id="submit-btn"><i class="bi bi-check2-circle me-1"></i>生成画像并规划路线</button>
             <div class="alert alert-info small mt-3 mb-0">

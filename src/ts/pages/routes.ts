@@ -9,6 +9,7 @@ import { generateRoutes, getStrategyDesc } from '../recommend'
 import { PLAYS } from '../mockData'
 import { isMapConfigured, mapUnavailableHtml } from '../amap'
 import { mountRouteMapPanel, type RouteMapPanel } from '../routeMapPanel'
+import { currentUser } from '../auth'
 
 let currentRoutes: Route[] = []
 let profile: Profile | null = null
@@ -134,6 +135,12 @@ function renderResults(): void {
 
   // 收藏按钮事件（事件委托）
   $(document).off('click', '.btn-favorite').on('click', '.btn-favorite', function () {
+    // 收藏属于账号数据：未登录时不落盘，直接提示去登录
+    if (!currentUser()) {
+      $('#auth-required').removeClass('d-none')
+      $('#auth-required')[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     const id = String($(this).data('id'))
     const route = currentRoutes.find((r) => r.id === id)
     if (!route) return

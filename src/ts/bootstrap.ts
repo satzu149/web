@@ -14,6 +14,7 @@ import { initLogin } from './pages/login'
 import { initAuth } from './pages/auth'
 import { currentUser, logout } from './auth'
 import { createRouter, navigate } from './router'
+import { flushNow } from './xmlStore'
 
 /** 页面初始化器映射 */
 const initializers: Record<string, () => void> = {
@@ -47,31 +48,33 @@ export function bootstrap(): void {
 
   // 全局导航高亮
   highlightNav()
-  // 全局登录状态区渲染
+  // 全局登录状态区渲染（注册 / 登录 / 退出登录入口，必须保留）
   renderAuthNav()
-  // 页面入场动画由 CSS（main 的 xq-page-in）负责：
-  // 不能用 jQuery hide().fadeIn()，那会让 main 先 display:none 一帧，
-  // 造成「页面闪一下空白 / 页脚先上移再下移」的跳页错觉，
-  // 且会影响初始化时对容器尺寸的测量（地图、图表）。
+  // 页面入场由 CSS（main 的透明度淡入）负责：
+  // 不用 jQuery hide().fadeIn()，避免先 display:none 一帧造成的空白闪烁。
 }
 
-/** 渲染侧边栏登录状态：未登录显示登录/注册，已登录显示用户名与退出 */
+/** 渲染右上角账号小卡片：未登录显示登录/注册，已登录显示用户名与退出 */
 function renderAuthNav(): void {
   const user = currentUser()
-  const $nav = $('#auth-nav')
+  const $widget = $('#account-widget')
+  if (!$widget.length) return
   if (user) {
-    $nav.html(`
-      <div class="nav-link text-primary-emphasis px-3"><i class="bi bi-person-circle me-1"></i>${escapeHtml(user.username)}</div>
-      <a href="#" class="nav-link px-3" id="btn-logout"><i class="bi bi-box-arrow-right me-1"></i>退出登录</a>`)
+    $widget.html(`
+      <i class="bi bi-person-circle"></i>
+      <span class="account-name">${escapeHtml(user.username)}</span>
+      <span class="account-sep" aria-hidden="true"></span>
+      <a href="#" class="account-action" id="btn-logout">退出</a>`)
     $('#btn-logout').on('click', function (e) {
       e.preventDefault()
       logout()
-      location.reload()
+      // 先把「已退出」落盘再刷新：否则刷新时 hydrate 会从文件里把登录态恢复回来
+      void flushNow().finally(() => location.reload())
     })
   } else {
-    $nav.html(`
-      <a class="nav-link px-3" href="/pages/login/index.html"><i class="bi bi-box-arrow-in-right me-1"></i>登录</a>
-      <a class="btn btn-primary btn-sm mx-3 mt-2" href="/pages/register/index.html"><i class="bi bi-person-plus me-1"></i>注册</a>`)
+    $widget.html(`
+      <a href="/pages/login/index.html" class="account-action"><i class="bi bi-box-arrow-in-right me-1"></i>登录</a>
+      <a href="/pages/register/index.html" class="btn btn-primary btn-sm">注册</a>`)
   }
 }
 

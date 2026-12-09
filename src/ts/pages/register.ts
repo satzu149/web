@@ -11,6 +11,7 @@ import {
   type RegisterInput,
 } from '../auth'
 import type { AuthFormOptions } from './login'
+import { flushNow } from '../xmlStore'
 
 const STRENGTH_LABELS = ['很弱', '较弱', '一般', '较强', '很强']
 const STRENGTH_COLORS = ['bg-secondary', 'bg-danger', 'bg-warning', 'bg-info', 'bg-success']
@@ -89,7 +90,10 @@ export function initRegister(options: AuthFormOptions = {}): void {
       .html('<span class="spinner-border spinner-border-sm me-2"></span>注册中')
 
     setTimeout(() => {
-      window.location.href = redirect
+      // 先把新账号与登录态落盘再跳转，避免刷新/跳页后回落成未登录
+      void flushNow().finally(() => {
+        window.location.href = redirect
+      })
     }, 900)
   })
 

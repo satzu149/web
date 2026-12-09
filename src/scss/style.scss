@@ -1,151 +1,543 @@
 // 全局品牌定制与少量 Bootstrap 未覆盖的样式
 // 布局/间距/排版/颜色一律优先使用 Bootstrap 5 工具类
+// 主题：皇家蓝 + 剑饰金 + 甲胄银（Saber 极简风）
+// 形态：手机系统小组件（Widgets）式独立卡片 —— 24px 圆角、24px 间距、极淡阴影、顶部金色细线
 
 :root {
-  // 品牌强调色：浅蓝紫
-  --xq-accent: #7c6cf0;
+  // —— 主题色板 ——
+  --xq-accent: #1a3a6b; // 皇家蓝
+  --saber-royal: #1a3a6b; // 皇家蓝：主按钮、选中态、链接
+  --saber-royal-deep: #12294d; // 深蓝：按钮 hover / 按下
+  --saber-gold: #c9a84c; // 剑饰金：大数字、高亮标题、纹章
+  --saber-silver: #e2e8f0; // 甲胄银：卡片边框
+  --saber-bg: #f4f6f9; // 极浅灰蓝底色（晨雾中的卡美洛）
+  --saber-ink: #1f2937; // 正文
 
-  // 覆盖 Bootstrap 5.3 的语义色变量，使 btn-primary / text-primary /
-  // bg-primary-subtle / 链接等组件统一变为浅蓝紫，无需改动 HTML class。
-  --bs-primary: #7c6cf0;
-  --bs-primary-rgb: 124, 108, 240;
-  --bs-primary-bg-subtle: #efedff;
-  --bs-primary-border-subtle: #d8d2ff;
-  --bs-primary-text-emphasis: #3b2f8c;
-  --bs-link-color: #6a58d9;
-  --bs-link-color-rgb: 106, 88, 217;
-  --bs-link-hover-color: #5744c2;
-  --bs-link-hover-color-rgb: 87, 68, 194;
-  --bs-body-bg: #f8f7ff;
-  --bs-tertiary-bg: #f1efff;
-  --bs-border-color: #e2ddff;
+  // —— 小组件卡片参数 ——
+  --saber-radius: 24px;
+  --saber-gap: 24px;
+  --saber-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  --saber-shadow-hover: 0 6px 20px rgba(0, 0, 0, 0.06);
 
-  --chart-1: #7c6cf0;
-  --chart-2: #5a9bf0;
-  --chart-3: #9b87f5;
-  --chart-4: #b39ae8;
-  --chart-5: #6f8bd8;
-  --chart-6: #a89cf7;
+  // 覆盖 Bootstrap 5.3 语义色变量：btn-primary / text-primary / 链接等全部变皇家蓝
+  --bs-primary: #1a3a6b;
+  --bs-primary-rgb: 26, 58, 107;
+  --bs-primary-bg-subtle: #eef2f9;
+  --bs-primary-border-subtle: #dfe7f2;
+  --bs-primary-text-emphasis: #1a3a6b;
+  --bs-link-color: #1a3a6b;
+  --bs-link-color-rgb: 26, 58, 107;
+  --bs-link-hover-color: #12294d;
+  --bs-link-hover-color-rgb: 18, 41, 77;
+  --bs-body-bg: #f4f6f9;
+  --bs-body-color: #1f2937;
+  --bs-tertiary-bg: #f4f6f9;
+  --bs-border-color: #e2e8f0;
 
-  // 次要强调色（玩法相关元素）：浅蓝，和主色紫形成层次但不冲突
-  --bs-info: #6f8bd8;
-  --bs-info-rgb: 111, 139, 216;
-  --bs-info-bg-subtle: #e8eeff;
-  --bs-info-border-subtle: #cbd8ff;
-  --bs-info-text-emphasis: #2f4a8c;
+  // 图表配色：蓝 + 金
+  --chart-1: #1a3a6b;
+  --chart-2: #3f6fa8;
+  --chart-3: #c9a84c;
+  --chart-4: #9fb3cc;
+  --chart-5: #5b7fa8;
+  --chart-6: #d4c07a;
+
+  // 次要语义色（玩法）：偏灰蓝，与皇家蓝形成层次但不冲突
+  --bs-info: #4a6fa5;
+  --bs-info-rgb: 74, 111, 165;
+  --bs-info-bg-subtle: #eef3fa;
+  --bs-info-border-subtle: #d7e2f0;
+  --bs-info-text-emphasis: #2b4a75;
 }
 
 body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background-color: var(--saber-bg);
 }
 
 main {
   flex: 1 0 auto;
-  // 入场动画：起始即为半透明（非 display:none），避免加载瞬间出现
-  // 「只剩侧边栏的空页面」错觉；transform 不参与布局，页脚不会跳动。
-  animation: xq-page-in 0.28s ease-out both;
+  // 入场只用透明度，不做位移/形变
+  animation: xq-fade-in 0.2s ease-out both;
 }
 
-@keyframes xq-page-in {
+@keyframes xq-fade-in {
   from {
-    opacity: 0.55;
-    transform: translateY(6px);
+    opacity: 0.7;
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  main {
-    animation: none;
+// —— 通用卡片基础（其它页面沿用 0.75rem，首页小组件单独覆盖为 24px） ——
+// Bootstrap 默认 --bs-card-bg 跟随 body（#f4f6f9），这里显式改为纯白
+.card {
+  --bs-card-bg: #fff;
+  --bs-card-border-width: 1px;
+  --bs-card-border-color: var(--saber-silver);
+  --bs-card-border-radius: 0.75rem;
+}
+
+.card-header,
+.card-footer {
+  background-color: #fff;
+  border-color: var(--saber-silver);
+}
+
+// ============ 首页：小组件卡片网格 ============
+
+.widget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--saber-gap);
+  // 同一行的卡片等高（两个大面板左右对齐）
+  align-items: stretch;
+}
+
+.widget-card {
+  position: relative;
+  background-color: #fff;
+  border: 1px solid var(--saber-silver);
+  border-radius: var(--saber-radius);
+  box-shadow: var(--saber-shadow);
+  // 只做颜色与阴影过渡：无位移、无缩放、无旋转
+  transition: all 0.25s ease-in-out;
+
+  // 顶部边缘 2px 金色细线（剑鞘边缘）
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background-color: var(--saber-gold);
+    border-top-left-radius: var(--saber-radius);
+    border-top-right-radius: var(--saber-radius);
+    pointer-events: none;
+  }
+
+  // Hover：边框银 → 金，阴影略微加深（不位移、不上浮）
+  &:hover {
+    border-color: var(--saber-gold);
+    box-shadow: var(--saber-shadow-hover);
   }
 }
 
-.xq-hero {
-  background: linear-gradient(135deg, rgba(124, 108, 240, 0.1), rgba(168, 150, 245, 0.16));
+// 跨满整行的模块：横幅 / 数据 / 地图
+.widget-hero,
+.widget-vessel,
+.widget-map {
+  grid-column: 1 / -1;
 }
 
-// Bootstrap 5.3 的 .btn-primary 变体使用硬编码色值而非 --bs-primary，
-// 需显式覆盖按钮局部变量，才能让主按钮也呈现浅蓝紫。
-.btn-primary {
-  --bs-btn-bg: var(--xq-accent);
-  --bs-btn-border-color: var(--xq-accent);
-  --bs-btn-hover-bg: #6b5bdd;
-  --bs-btn-hover-border-color: #6b5bdd;
-  --bs-btn-active-bg: #5b4bc8;
-  --bs-btn-active-border-color: #5b4bc8;
-  --bs-btn-disabled-bg: var(--xq-accent);
-  --bs-btn-disabled-border-color: var(--xq-accent);
-  --bs-btn-focus-shadow-rgb: 124, 108, 240;
+// —— 大横幅 ——
+.widget-hero {
+  .card-body {
+    padding: clamp(1.5rem, 3vw, 2.75rem);
+  }
 }
 
-// nav-pills 的激活背景色定义在 .nav-pills 自身（硬编码蓝），需同选择器覆盖
-.nav-pills {
-  --bs-nav-pills-link-active-bg: var(--xq-accent);
+.widget-title {
+  position: relative;
+  color: var(--saber-royal);
+  letter-spacing: 0.01em;
+
+  .is-gold {
+    color: var(--saber-gold);
+  }
 }
 
-// 玩法相关按钮走 info 语义色（同样是硬编码，需覆盖局部变量）
-.btn-info {
-  --bs-btn-bg: var(--bs-info);
-  --bs-btn-border-color: var(--bs-info);
-  --bs-btn-hover-bg: #5f7cc9;
-  --bs-btn-hover-border-color: #5f7cc9;
-  --bs-btn-active-bg: #4f6ab3;
-  --bs-btn-active-border-color: #4f6ab3;
-  --bs-btn-disabled-bg: var(--bs-info);
-  --bs-btn-disabled-border-color: var(--bs-info);
-  --bs-btn-focus-shadow-rgb: 111, 139, 216;
+// 主标题旁极小的金色菱形图标
+.saber-mark {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-right: 0.5rem;
+  vertical-align: -0.08em;
+  color: var(--saber-gold);
+  flex: none;
 }
 
-.btn-outline-info {
-  --bs-btn-color: var(--bs-info-text-emphasis);
-  --bs-btn-border-color: var(--bs-info-border-subtle);
-  --bs-btn-hover-bg: var(--bs-info);
-  --bs-btn-hover-border-color: var(--bs-info);
-  --bs-btn-hover-color: #fff;
-  --bs-btn-active-bg: var(--bs-info);
-  --bs-btn-active-border-color: var(--bs-info);
-  --bs-btn-active-color: #fff;
-  --bs-btn-focus-shadow-rgb: 111, 139, 216;
+// 横幅操作区：搜索框 + 主按钮
+.widget-hero-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+
+  @media (max-width: 575.98px) {
+    grid-template-columns: 1fr;
+  }
 }
 
-// 内容列必须允许收缩：Bootstrap 的 .col 默认 min-width:auto，
-// 页内一旦出现超宽内容（长 XML 代码块、宽表格），列会按内容最小宽度撑开，
-// 与侧边栏相加超过视口宽度后整列换行掉到侧栏下方，表现为「内容跑到侧边栏下面」。
+#city-search-wrap {
+  position: relative;
+}
+
+#city-search-suggest {
+  z-index: 1050;
+}
+
+// —— 宝具面板：皇家蓝底 + 金色大数字 ——
+.widget-vessel {
+  background-color: var(--saber-royal);
+  border-color: var(--saber-royal);
+  color: #f2f5fa;
+
+  &:hover {
+    border-color: var(--saber-gold);
+  }
+
+  .vessel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .vessel-city {
+    color: var(--saber-gold);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .vessel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--saber-gap);
+    text-align: center;
+  }
+
+  // 数字即入口：整块可点，只做颜色/背景过渡
+  .vessel-item {
+    display: block;
+    padding: 0.5rem 0.25rem;
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+    transition: all 0.25s ease-in-out;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+
+      .vessel-num {
+        color: #dcc478;
+      }
+
+      .vessel-label {
+        color: #fff;
+      }
+    }
+  }
+
+  .vessel-item + .vessel-item {
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0 16px 16px 0;
+  }
+
+  .vessel-num {
+    font-size: clamp(2.2rem, 4vw, 2.9rem);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--saber-gold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vessel-label {
+    margin-top: 0.5rem;
+    font-size: 0.76rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.72);
+  }
+}
+
+// —— 卡片头部（标题 + 右侧动作） ——
+.widget-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.15rem 1.25rem 0.9rem;
+}
+
+.widget-card-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--saber-royal);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .bi {
+    color: var(--saber-gold);
+  }
+}
+
+.widget-link {
+  font-size: 0.85rem;
+  color: var(--saber-royal);
+  text-decoration: none;
+  transition: all 0.25s ease-in-out;
+
+  &:hover {
+    color: var(--saber-royal-deep);
+  }
+}
+
+// —— 地图卡片 ——
+.widget-map {
+  overflow: hidden;
+
+  #city-map-name {
+    color: var(--saber-royal);
+    font-weight: 600;
+  }
+}
+
+.widget-map-body {
+  position: relative;
+}
+
+.saber-map-canvas {
+  width: 100%;
+  height: 460px;
+  background-color: #eef2f7;
+}
+
+// 高德地图内部容器跟随卡片底部圆角（2.0 的容器类名是 .amap-maps）
+.saber-map-canvas .amap-maps,
+.saber-map-canvas iframe {
+  border-bottom-left-radius: var(--saber-radius);
+  border-bottom-right-radius: var(--saber-radius);
+}
+
+@media (max-width: 991.98px) {
+  .saber-map-canvas {
+    height: 300px;
+  }
+}
+
+// —— 两个大面板：右上角 5% 金色菱形纹章 ——
+.widget-panel {
+  overflow: hidden;
+
+  // 用 clip-path 画菱形（不涉及 transform），被卡片圆角裁掉一角
+  &::after {
+    content: '';
+    position: absolute;
+    top: -72px;
+    right: -72px;
+    width: 176px;
+    height: 176px;
+    background-color: var(--saber-gold);
+    opacity: 0.05;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    pointer-events: none;
+  }
+
+  .widget-card-title {
+    color: var(--saber-gold);
+  }
+}
+
+.widget-empty {
+  border: 1px solid var(--saber-silver);
+  border-radius: 16px;
+  background-color: #fafbfd;
+  padding: 1.5rem 1rem;
+  font-size: 0.9rem;
+  color: #6b7688;
+}
+
+.widget-subhead {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a94a6;
+}
+
+// ============ 全局外壳：侧栏卡片 + 账号小卡片 ============
+
+// 内容列必须允许收缩（长 XML 代码块 / 宽表格不会把列撑到侧栏下方）
 .app-content {
   min-width: 0;
+}
+
+// —— 右上角账号组件 ——
+.app-topbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 20px 24px 0;
+}
+
+.account-widget {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.9rem;
+  background-color: #fff;
+  border: 1px solid var(--saber-silver);
+  border-radius: var(--saber-radius);
+  box-shadow: var(--saber-shadow);
+  font-size: 0.875rem;
+  color: #3f4a5c;
+  transition: all 0.25s ease-in-out;
+
+  &:hover {
+    border-color: var(--saber-gold);
+    box-shadow: var(--saber-shadow-hover);
+  }
+
+  .bi-person-circle {
+    color: var(--saber-gold);
+    font-size: 1rem;
+  }
+
+  .account-name {
+    color: var(--saber-royal);
+    font-weight: 600;
+  }
+
+  .account-sep {
+    width: 1px;
+    height: 14px;
+    background-color: var(--saber-silver);
+    display: inline-block;
+  }
+
+  .account-action {
+    color: #3f4a5c;
+    text-decoration: none;
+    padding: 0.1rem 0.35rem;
+    border-radius: 12px;
+    transition: all 0.25s ease-in-out;
+
+    &:hover {
+      color: var(--saber-royal);
+      background-color: var(--bs-primary-bg-subtle);
+    }
+  }
+
+  .btn {
+    --bs-btn-padding-y: 0.2rem;
+    --bs-btn-padding-x: 0.7rem;
+    --bs-btn-font-size: 0.8rem;
+    border-radius: 18px;
+  }
+}
+
+// —— 左侧导航：独立卡片 ——
+.app-sidebar {
+  padding: 20px 8px 20px 20px;
+  background-color: transparent;
+
+  .sidebar-card {
+    top: 20px;
+    padding: 1.25rem 1rem;
+    background-color: #fff;
+    border: 1px solid var(--saber-silver);
+    border-radius: var(--saber-radius);
+    box-shadow: var(--saber-shadow);
+    transition: all 0.25s ease-in-out;
+    position: relative;
+
+    // 与其它卡片一致的顶部金色细线
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background-color: var(--saber-gold);
+      border-top-left-radius: var(--saber-radius);
+      border-top-right-radius: var(--saber-radius);
+      pointer-events: none;
+    }
+
+    &:hover {
+      border-color: var(--saber-gold);
+    }
+  }
+
+  .navbar-brand {
+    color: var(--saber-royal);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+
+    .bi {
+      color: var(--saber-gold);
+    }
+  }
+
+  .nav-link {
+    border-radius: 12px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.95rem;
+    color: #3f4a5c;
+    // 菜单项 Hover：背景微微加深、文字略微变深
+    transition: all 0.25s ease-in-out;
+
+    &:hover {
+      background-color: #eef2f9;
+      color: var(--saber-royal-deep);
+    }
+
+    &.active {
+      background-color: #e4ebf6;
+      color: var(--saber-royal);
+      font-weight: 600;
+    }
+  }
+
+  .nav-caption {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8a94a6;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .app-sidebar {
+    padding: 16px 16px 0;
+    // 窄屏时侧栏变成顶部卡片：不要再用 min-vh-100 撑出一屏空白
+    min-height: auto !important;
+
+    .sidebar-card {
+      position: static;
+    }
+  }
+
+  .app-topbar {
+    padding: 16px 16px 0;
+  }
+}
+
+// 窄屏：小组件卡片单列堆叠
+@media (max-width: 991.98px) {
+  .widget-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .widget-card {
+    grid-column: 1 / -1;
+  }
 }
 
 // XML 预览等代码块：长行折行显示，不撑破布局
 .xq-code-block {
   white-space: pre-wrap;
   word-break: break-all;
-}
-
-// 左侧导航的品牌定制：仅微调配色与圆角，布局仍由 Bootstrap 工具类负责
-.app-sidebar {  .navbar-brand {
-    color: var(--bs-primary-text-emphasis);
-  }
-
-  .nav-link {
-    border-radius: 0.5rem;
-    color: var(--bs-body-color);
-
-    &:hover,
-    &.active {
-      color: var(--bs-primary-text-emphasis);
-      background-color: var(--bs-primary-bg-subtle);
-    }
-
-    &.active {
-      font-weight: 600;
-      background-color: var(--bs-primary-border-subtle);
-    }
-  }
 }
 
 // —— 图表样式（Bootstrap 未提供，SVG 专用） ——
@@ -179,23 +571,80 @@ main {
   flex: none;
 }
 
-// —— 卡片悬停过渡（jQuery 动画之外的 CSS 补充） ——
-.spot-card,
-.favorite-card,
-.route-card,
-.home-card {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.spot-card:hover,
-.favorite-card:hover,
-.home-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.12);
-}
-
 .tag-label {
   cursor: pointer;
+}
+
+// —— 按钮：皇家蓝，hover 加深，按下透明度降低（不做 scale） ——
+// Bootstrap 5.3 的 .btn-primary 使用硬编码色值，需覆盖局部变量
+.btn-primary {
+  --bs-btn-bg: var(--saber-royal);
+  --bs-btn-border-color: var(--saber-royal);
+  --bs-btn-hover-bg: var(--saber-royal-deep);
+  --bs-btn-hover-border-color: var(--saber-royal-deep);
+  --bs-btn-active-bg: var(--saber-royal-deep);
+  --bs-btn-active-border-color: var(--saber-royal-deep);
+  --bs-btn-active-shadow: none;
+  --bs-btn-disabled-bg: var(--saber-royal);
+  --bs-btn-disabled-border-color: var(--saber-royal);
+  --bs-btn-focus-shadow-rgb: 26, 58, 107;
+  transition: all 0.25s ease-in-out;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--saber-royal);
+  --bs-btn-border-color: #cfdaea;
+  --bs-btn-hover-bg: var(--saber-royal);
+  --bs-btn-hover-border-color: var(--saber-royal);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--saber-royal-deep);
+  --bs-btn-active-border-color: var(--saber-royal-deep);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-shadow: none;
+  --bs-btn-focus-shadow-rgb: 26, 58, 107;
+  transition: all 0.25s ease-in-out;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+// nav-pills 激活背景色定义在 .nav-pills 自身
+.nav-pills {
+  --bs-nav-pills-link-active-bg: var(--saber-royal);
+}
+
+// 玩法相关按钮走 info 语义色
+.btn-info {
+  --bs-btn-bg: var(--bs-info);
+  --bs-btn-border-color: var(--bs-info);
+  --bs-btn-hover-bg: #3c5d8c;
+  --bs-btn-hover-border-color: #3c5d8c;
+  --bs-btn-active-bg: #33517a;
+  --bs-btn-active-border-color: #33517a;
+  --bs-btn-active-shadow: none;
+  --bs-btn-disabled-bg: var(--bs-info);
+  --bs-btn-disabled-border-color: var(--bs-info);
+  --bs-btn-focus-shadow-rgb: 74, 111, 165;
+  transition: all 0.25s ease-in-out;
+}
+
+.btn-outline-info {
+  --bs-btn-color: var(--bs-info-text-emphasis);
+  --bs-btn-border-color: var(--bs-info-border-subtle);
+  --bs-btn-hover-bg: var(--bs-info);
+  --bs-btn-hover-border-color: var(--bs-info);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--bs-info);
+  --bs-btn-active-border-color: var(--bs-info);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-shadow: none;
+  --bs-btn-focus-shadow-rgb: 74, 111, 165;
+  transition: all 0.25s ease-in-out;
 }
 
 // —— 首页热门玩法入口 ——
@@ -204,28 +653,55 @@ main {
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.75rem;
-  border: 1px solid var(--bs-primary-border-subtle);
+  border: 1px solid var(--saber-silver);
   border-radius: 999px;
   background: #fff;
-  color: var(--bs-body-color);
+  color: #3f4a5c;
   font-size: 0.875rem;
   text-decoration: none;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: all 0.25s ease-in-out;
 
   .bi {
-    color: var(--xq-accent);
+    color: var(--saber-royal);
   }
 
   .play-chip-count {
     font-size: 0.75rem;
-    color: #8b8b9a;
+    color: #8a94a6;
   }
 
   &:hover {
-    background: var(--bs-primary-bg-subtle);
-    color: var(--bs-primary-text-emphasis);
-    transform: translateY(-2px);
-    box-shadow: 0 0.25rem 0.75rem rgba(124, 108, 240, 0.18);
+    border-color: var(--saber-gold);
+    background-color: #fafbfd;
+    color: var(--saber-royal);
+  }
+}
+
+// —— 首页城市搜索 ——
+.city-suggest-item {
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--bs-primary-bg-subtle);
+  }
+}
+
+.saber-search {
+  .input-group-text {
+    border-color: var(--saber-silver);
+    border-radius: 999px 0 0 999px;
+    background-color: #fff;
+    color: #6b7688;
+  }
+
+  .form-control {
+    border-color: var(--saber-silver);
+    border-radius: 0 999px 999px 0;
+
+    &:focus {
+      border-color: var(--saber-royal);
+      box-shadow: 0 0 0 0.15rem rgba(26, 58, 107, 0.08);
+    }
   }
 }
 
@@ -251,7 +727,6 @@ main {
   flex: 0 0 auto;
 }
 
-// 收藏详情里的地图高度：留足空间让每天的点位不挤在一起
 #fav-detail-map {
   height: 540px;
 }
@@ -266,7 +741,7 @@ main {
     height: 380px;
   }
 
-  // 窄屏两栏堆叠时把地图提到行程文字前面，打开弹窗就能先看到路线
+  // 窄屏两栏堆叠时把地图提到行程文字前面
   .fav-detail-mapcol {
     order: -1;
   }
@@ -318,15 +793,17 @@ main {
   }
 }
 
-// —— 首页城市定位 / 搜索 ——
-.city-suggest-item {
-  cursor: pointer;
-
-  &:hover {
-    background-color: var(--bs-primary-bg-subtle);
+// —— 减弱动效：取消一切过渡与动画 ——
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
-}
 
-#city-search-wrap {
-  position: relative;
+  main {
+    animation: none;
+  }
 }

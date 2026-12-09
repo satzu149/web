@@ -41,6 +41,42 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`
 }
 
+// —— 个人数据按用户隔离 ——
+// 画像 / 路线 / 收藏属于「某个账号」的数据：存储键带 userId 后缀。
+// 未登录时读到的永远是空集合，写入也不会落盘，避免把上一个账号的数据露给下一个访客。
+
+/** 当前登录用户 id（未登录返回 null） */
+export function currentUserId(): string | null {
+  return read<User | null>(STORAGE_KEYS.CURRENT_USER, null)?.id ?? null
+}
+
+/** 某个账号的私有数据键；未登录时为 null */
+export function userScopedKey(base: string, userId: string | null = currentUserId()): string | null {
+  return userId ? `${base}:${userId}` : null
+}
+
+/**
+ * 旧版本的全局个人数据（不带 userId）一次性迁移到当前登录用户名下。
+ * 只在「已登录且该账号还没有自己的数据」时搬一次，随后删掉旧键，
+ * 这样退出登录后不会再有数据残留在公共键里被读到。
+ */
+function migrateLegacyKey(base: string, scoped: string): void {
+  let legacy: string | null = null
+  try {
+    legacy = localStorage.getItem(base)
+  } catch {
+    return
+  }
+  if (legacy === null) return
+  try {
+    if (localStorage.getItem(scoped) === null) localStorage.setItem(scoped, legacy)
+    localStorage.removeItem(base)
+  } catch {
+    return
+  }
+  afterWrite?.()
+}
+
 export const storage = {
   /** 景点：首次访问时用默认数据（广州）初始化；只做字段/格式迁移，不做单一城市假设 */
   getSpots(): Spot[] {
@@ -58,8 +94,7 @@ export const storage = {
     if (needsMigration) {
       write(STORAGE_KEYS.SPOTS, DEFAULT_SPOTS)
       // 旧路线与收藏保存的是景点快照，继续保留会与当前景点库不一致
-      localStorage.removeItem(STORAGE_KEYS.ROUTES)
-      localStorage.removeItem(STORAGE_KEYS.FAVORITES)
+      this.clearRoutesAndFavorites()
       return [...DEFAULT_SPOTS]
     }
     return spots
@@ -72,6 +107,16 @@ export const storage = {
     return [...DEFAULT_SPOTS]
   },
   /**
+   * 当前城市名：优先用用户选择的城市，其次取当前景点库所属城市，最后回落到广州。
+   * 用于「城市标签」与「景点列表」保持一致（避免标签写广州、数据却是别的城市）。
+   */
+  currentCityName(): string {
+    const city = this.getCity()
+    if (city?.name) return city.name
+    const spots = this.getSpots()
+    return spots[0]?.city || '广州市'
+  },
+  /**
    * 切换到指定城市的景点库。
    * - 内置城市：用 CITY_SPOTS 的精细数据。
    * - 非内置城市：返回 null，由调用方走高德 POI 兜底拉取后再 saveSpots。
@@ -81,37 +126,77 @@ export const storage = {
     const citySpots = CITY_SPOTS[cityName]
     if (!citySpots) return null
     write(STORAGE_KEYS.SPOTS, citySpots)
-    localStorage.removeItem(STORAGE_KEYS.ROUTES)
-    localStorage.removeItem(STORAGE_KEYS.FAVORITES)
+    this.clearRoutesAndFavorites()
     return [...citySpots]
   },
+  /** 清空当前账号的路线与收藏（切城市后它们保存的景点快照已失效） */
+  clearRoutesAndFavorites(): void {
+    const routesKey = userScopedKey(STORAGE_KEYS.ROUTES)
+    const favoritesKey = userScopedKey(STORAGE_KEYS.FAVORITES)
+    if (routesKey) localStorage.removeItem(routesKey)
+    if (favoritesKey) localStorage.removeItem(favoritesKey)
+    afterWrite?.()
+  },
 
+  // —— 我的画像（按账号隔离：未登录恒为空） ——
   getProfiles(): Profile[] {
-    return read<Profile[]>(STORAGE_KEYS.PROFILES, [])
+    const key = userScopedKey(STORAGE_KEYS.PROFILES)
+    if (!key) return []
+    migrateLegacyKey(STORAGE_KEYS.PROFILES, key)
+    return read<Profile[]>(key, [])
   },
   addProfile(profile: Profile): void {
+    const key = userScopedKey(STORAGE_KEYS.PROFILES)
+    if (!key) return
     const list = this.getProfiles()
     list.unshift(profile)
-    write(STORAGE_KEYS.PROFILES, list)
+    write(key, list)
+  },
+  /** 更新已有画像（同一 id 原位替换）；找不到时退化为新增 */
+  updateProfile(profile: Profile): void {
+    const key = userScopedKey(STORAGE_KEYS.PROFILES)
+    if (!key) return
+    const list = this.getProfiles()
+    const index = list.findIndex((p) => p.id === profile.id)
+    if (index >= 0) list[index] = profile
+    else list.unshift(profile)
+    write(key, list)
   },
 
+  // —— 智能路线（按账号隔离） ——
   getRoutes(): Route[] {
-    return read<Route[]>(STORAGE_KEYS.ROUTES, [])
+    const key = userScopedKey(STORAGE_KEYS.ROUTES)
+    if (!key) return []
+    migrateLegacyKey(STORAGE_KEYS.ROUTES, key)
+    return read<Route[]>(key, [])
   },
   saveRoutes(routes: Route[]): void {
-    write(STORAGE_KEYS.ROUTES, routes)
+    const key = userScopedKey(STORAGE_KEYS.ROUTES)
+    if (!key) return
+    write(key, routes)
   },
 
+  // —— 路线收藏（按账号隔离） ——
   getFavorites(): Favorite[] {
-    return read<Favorite[]>(STORAGE_KEYS.FAVORITES, [])
+    const key = userScopedKey(STORAGE_KEYS.FAVORITES)
+    if (!key) return []
+    migrateLegacyKey(STORAGE_KEYS.FAVORITES, key)
+    return read<Favorite[]>(key, [])
   },
   addFavorite(favorite: Favorite): void {
+    const key = userScopedKey(STORAGE_KEYS.FAVORITES)
+    if (!key) return
     const list = this.getFavorites()
     list.unshift(favorite)
-    write(STORAGE_KEYS.FAVORITES, list)
+    write(key, list)
   },
   removeFavorite(id: string): void {
-    write(STORAGE_KEYS.FAVORITES, this.getFavorites().filter((f) => f.id !== id))
+    const key = userScopedKey(STORAGE_KEYS.FAVORITES)
+    if (!key) return
+    write(
+      key,
+      this.getFavorites().filter((f) => f.id !== id),
+    )
   },
   isFavorited(routeId: string): boolean {
     return this.getFavorites().some((f) => f.route.id === routeId)
