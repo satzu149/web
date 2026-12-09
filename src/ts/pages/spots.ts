@@ -16,6 +16,10 @@ let mapRenderSeq = 0
 export function initSpots(): void {
   allSpots = storage.getSpots()
 
+  // 标题城市名跟随当前定位/搜索的城市
+  const city = storage.getCity()
+  if (city) $('#spots-city-name').text(city.name.replace(/市$/, ''))
+
   // 支持从首页玩法入口带入 ?play=citywalk
   const initialPlay = new URLSearchParams(location.search).get('play')
   if (initialPlay && PLAYS.some((p) => p.id === initialPlay)) activePlay = initialPlay

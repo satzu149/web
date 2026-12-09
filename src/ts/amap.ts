@@ -23,8 +23,11 @@ const AMAP_KEY = import.meta.env.VITE_AMAP_KEY?.trim() || PLACEHOLDER
 /** 安全密钥可为空：部分旧 key 未启用安全密钥，此时不应设置 _AMapSecurityConfig */
 const AMAP_SECURITY_CODE = import.meta.env.VITE_AMAP_SECURITY_CODE?.trim() || ''
 
-/** 高德 JS API 版本 */
-const AMAP_JS_URL = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(AMAP_KEY)
+/** 高德 JS API 版本（含行政区划查询、地理编码、城市定位插件，供城市选择/搜索使用） */
+const AMAP_JS_URL =
+  'https://webapi.amap.com/maps?v=2.0&key=' +
+  encodeURIComponent(AMAP_KEY) +
+  '&plugin=AMap.DistrictSearch,AMap.Geocoder,AMap.CitySearch,AMap.PlaceSearch'
 
 /** 全局 AMap 类型声明（避免引入 @types，SDK 运行时从 CDN 加载） */
 declare global {
@@ -34,14 +37,96 @@ declare global {
   }
 }
 
+/** 城市选择/搜索所需的插件（插件通过 &plugin= 参数按需加载） */
+interface AmapDistrictSearchResult {
+  status: string
+  info: string
+  /** 行政区划列表 */
+  districtList: AmapDistrict[]
+}
+
+interface AmapDistrict {
+  adcode: string
+  name: string
+  level: string
+  center?: { lng: number; lat: number }
+  citycode?: string
+  districts?: AmapDistrict[]
+}
+
+interface AmapGeocodeResult {
+  status: string
+  info: string
+  geocodes: Array<{
+    location: { lng: number; lat: number }
+    city?: unknown
+    [key: string]: unknown
+  }>
+}
+
 /** 高德地图 SDK 的最小化类型定义 */
-interface AmapNamespace {
+export interface AmapNamespace {
   Map: new (el: HTMLElement, options: Record<string, unknown>) => AmapMap
   Marker: new (options: Record<string, unknown>) => unknown
   Polyline: new (options: Record<string, unknown>) => AmapOverlay
   InfoWindow: new (options: Record<string, unknown>) => AmapInfoWindow
   MarkerClusterer?: new (map: AmapMap, markers: unknown[], options?: Record<string, unknown>) => unknown
   Bounds: new (southWest: [number, number], northEast: [number, number]) => unknown
+  /** 行政区划查询插件 */
+  DistrictSearch?: new (options: Record<string, unknown>) => AmapDistrictSearchService
+  /** 地理编码/逆地理编码插件 */
+  Geocoder?: new (options?: Record<string, unknown>) => AmapGeocoderService
+  /** IP 城市定位插件（无需用户授权） */
+  CitySearch?: new () => AmapCitySearchService
+  /** 地点搜索（POI）插件，用于非内置城市的景点兜底拉取 */
+  PlaceSearch?: new (options: Record<string, unknown>) => AmapPlaceSearchService
+}
+
+interface AmapPlaceSearchService {
+  /** 搜索 POI；status 为 complete 时 result.poiList.pois 含结果 */
+  search: (keyword: string, callback: (status: string, result: AmapPlaceSearchResult) => void) => void
+}
+
+interface AmapPlaceSearchResult {
+  poiList?: {
+    pois?: Array<{
+      id: string
+      name: string
+      location: { lng: number; lat: number }
+      address?: string
+      [key: string]: unknown
+    }>
+  }
+}
+
+interface AmapCitySearchService {
+  /** 按 IP 定位当前城市；status 为 complete 时 result 含 city/info */
+  getLocalCity: (callback: (status: string, result: AmapCitySearchResult) => void) => void
+}
+
+interface AmapCitySearchResult {
+  city: string
+  province?: string
+  info?: string
+  adcode?: string
+  rectangle?: string
+  center?: [number, number]
+}
+
+interface AmapDistrictSearchService {
+  /** 按关键词搜索行政区划；level 取 city 或 district；回调的第一个参数是 status */
+  search: (
+    keyword: string,
+    callback: (status: string, result: AmapDistrictSearchResult) => void,
+  ) => void
+}
+
+interface AmapGeocoderService {
+  /** 地址→坐标（地理编码） */
+  getLocation: (
+    address: string,
+    callback: (status: string, result: AmapGeocodeResult) => void,
+  ) => void
 }
 
 interface AmapMap {
@@ -54,6 +139,7 @@ interface AmapMap {
   /** 按经纬度包围盒定位视野，比 setFitView 更可靠 */
   setBounds?: (bounds: unknown, immediately?: boolean, avoid?: number[]) => void
   setZoom: (zoom: number) => void
+  setZoomAndCenter?: (zoom: number, center: [number, number], immediately?: boolean) => void
   resize?: () => void
   on?: (event: string, cb: () => void) => void
   destroy?: () => void
@@ -386,6 +472,47 @@ export async function renderRouteMap(
 function clampDay(dayIndex: number | null, total: number): number | null {
   if (dayIndex === null || total <= 0) return null
   return Math.max(0, Math.min(total - 1, dayIndex))
+}
+
+/**
+ * 在容器中渲染单个城市中心点地图（首页「位置入口」）。
+ * 定位/搜索到城市后，把视野切到该城市并标记城市中心 + 名称气泡。
+ */
+export async function renderCityMap(
+  container: HTMLElement,
+  city: { name: string; lng: number; lat: number },
+): Promise<() => void> {
+  const AMap = await loadAMap()
+  const map = createMap(AMap, container)
+  await waitForMapReady(map, container)
+
+  const marker = new AMap.Marker({
+    position: [city.lng, city.lat],
+    title: city.name,
+    label: {
+      content: `<div style="background:#7c6cf0;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.3)">${city.name}</div>`,
+      direction: 'top',
+    },
+  })
+  map.add(marker)
+
+  // 城市中心点只有单个坐标，用定焦在合适级别展示
+  requestAnimationFrame(() => {
+    const AMap2 = window.AMap
+    if (!AMap2) return
+    try {
+      ;(map as unknown as { setZoomAndCenter: (z: number, c: [number, number]) => void }).setZoomAndCenter?.(
+        11,
+        [city.lng, city.lat],
+      )
+    } catch {
+      map.setZoom(11)
+    }
+  })
+
+  return () => {
+    /* 地图实例由 createMap 统一销毁，这里无额外资源 */
+  }
 }
 
 /** 渲染失败时清除实例缓存，允许下次重新创建（避免复用已被清空 DOM 的地图） */

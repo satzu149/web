@@ -3,12 +3,53 @@
 <main class="container py-5">
   <div class="p-4 p-lg-5 mb-4 rounded-3 xq-hero">
     <div class="container-fluid py-2">
-      <h1 class="display-5 fw-bold">广州两天，去哪玩才对味</h1>
-      <p class="lead mt-3">说说你想玩什么——Citywalk、落日机位、咖啡探店、夜市扫街——系统按你的偏好和玩法，把这座城市串成三条可以直接照着走的路线。</p>
+      <h1 class="display-5 fw-bold">旅游，该去哪玩？来找旅途！！</h1>
+      <p class="lead mt-3">定位或搜索你的城市，说说你想玩什么——Citywalk、落日机位、咖啡探店、夜市扫街——系统按你的偏好和玩法，把这<span class="text-primary-emphasis fw-semibold" id="hero-city-name">广州</span>串成三条可以直接照着走的路线。</p>
+
+      <!-- 城市定位 / 搜索（位置入口） -->
+      <div class="row g-2 align-items-end mt-3">
+        <div class="col-12 col-sm-auto">
+          <label class="form-label small text-muted mb-1" for="city-search-input"><i class="bi bi-geo-alt-fill me-1"></i>所在城市</label>
+          <div id="city-search-wrap" class="position-relative">
+            <div class="input-group">
+              <input type="search" class="form-control" id="city-search-input" placeholder="搜索城市，如深圳、成都…" autocomplete="off">
+              <button class="btn btn-outline-primary" type="button" id="city-locate-btn" title="定位我的位置">
+                <i class="bi bi-crosshair"></i> 定位
+              </button>
+            </div>
+            <div class="list-group position-absolute mt-1 start-0 w-100 shadow-sm d-none" id="city-search-suggest" style="z-index:1050;"></div>
+          </div>
+        </div>
+        <div class="col-12 col-sm-auto">
+          <div class="small text-muted mb-1">&nbsp;</div>
+          <span class="badge bg-primary-subtle text-primary-emphasis px-3 py-2" id="city-current-badge"><i class="bi bi-pin me-1"></i>广州</span>
+        </div>
+      </div>
+
       <div class="d-flex flex-wrap gap-2 mt-4">
         <a class="btn btn-primary btn-lg" href="/pages/questionnaire/index.html"><i class="bi bi-clipboard-check me-1"></i>说说我的偏好</a>
         <a class="btn btn-outline-primary btn-lg" href="/pages/spots/index.html"><i class="bi bi-geo-alt me-1"></i>先逛景点</a>
       </div>
+    </div>
+  </div>
+
+  <!-- 城市地图展示（定位/搜索到的城市中心） -->
+  <div class="card shadow-sm mb-4 d-none" id="city-map-card">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0"><i class="bi bi-map me-2"></i>当前位置 · <span id="city-map-name">—</span></h5>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="city-map-close" title="收起"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="card-body p-0 position-relative">
+      <div id="city-map" style="width:100%;height:360px;" class="rounded-bottom"></div>
+      <div id="city-map-loading"
+           class="position-absolute top-0 start-0 w-100 h-100 d-none flex-column align-items-center justify-content-center text-muted small bg-white bg-opacity-75 rounded-bottom"
+           style="pointer-events:none;">
+        <span class="spinner-border spinner-border-sm mb-2"></span>
+        地图加载中…
+      </div>
+    </div>
+    <div class="card-footer bg-white small text-muted">
+      <i class="bi bi-info-circle me-1"></i>这是你定位/搜索到的城市，地图仅作位置展示。景点与路线推荐目前覆盖广州，可切换城市地图查看位置。
     </div>
   </div>
 

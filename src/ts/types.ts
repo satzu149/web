@@ -133,6 +133,17 @@ export interface User {
   createdAt: string
 }
 
+/** 首页「位置入口」选中的城市（定位或搜索得到，仅展示用） */
+export interface CityInfo {
+  name: string
+  lng: number
+  lat: number
+  adcode?: string
+  fromLocation?: boolean
+  /** 记录时间，用于展示「上次定位」 */
+  updatedAt?: string
+}
+
 /** 存储键集合 */
 export const STORAGE_KEYS = {
   SPOTS: 'travel_spots',
@@ -142,6 +153,8 @@ export const STORAGE_KEYS = {
   TEMPLATES: 'travel_templates',
   USERS: 'travel_users',
   CURRENT_USER: 'travel_current_user',
+  /** 首页「位置入口」定位/选中的城市（用于展示，不改推荐逻辑） */
+  CITY: 'travel_city',
 } as const
 
 /** 策略中文名映射 */

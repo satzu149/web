@@ -317,3 +317,16 @@ main {
     height: 100%;
   }
 }
+
+// —— 首页城市定位 / 搜索 ——
+.city-suggest-item {
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--bs-primary-bg-subtle);
+  }
+}
+
+#city-search-wrap {
+  position: relative;
+}
