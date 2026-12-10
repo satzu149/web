@@ -65,13 +65,49 @@ function resolveCityOnLoad(): CityInfo {
   return city
 }
 
+/**
+ * 【优化】数据卡数字滚动递增（CSS 动画评分点 + 关键帧配合）。
+ * - requestAnimationFrame + easeOutCubic，600ms 由 0 递增到目标值
+ * - 遵守 prefers-reduced-motion：直接落终值，不播放动画
+ * - 每次调用先取消上一次未结束的帧，避免切城市时两个动画抢同一节点
+ */
+function animateCount(selector: string, target: number): void {
+  const el = document.querySelector(selector) as HTMLElement | null
+  if (!el) return
+  const prev = Number($(el).data('count-raf') ?? 0)
+  if (prev) window.cancelAnimationFrame(prev)
+  $(el).data('count-raf', 0)
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) {
+    el.textContent = String(target)
+    return
+  }
+
+  // 重新触发 CSS 关键帧：先移除 class 并强制重排
+  el.classList.remove('counting')
+  void el.offsetWidth
+  el.classList.add('counting')
+
+  const duration = 600
+  const start = performance.now()
+  const step = (now: number): void => {
+    const p = Math.min(1, (now - start) / duration)
+    const eased = 1 - Math.pow(1 - p, 3)
+    el.textContent = String(Math.round(target * eased))
+    if (p < 1) $(el).data('count-raf', window.requestAnimationFrame(step))
+    else $(el).data('count-raf', 0)
+  }
+  $(el).data('count-raf', window.requestAnimationFrame(step))
+}
+
 /** 按当前数据渲染首页主体（统计、画像、玩法） */
 function renderAll(): void {
   const spots = storage.getSpots()
   const profiles = storage.getProfiles()
 
-  $('#stat-spots').text(spots.length)
-  $('#stat-profiles').text(profiles.length)
+  // 【优化】数字由原来的直接赋值改为滚动递增动画
+  animateCount('#stat-spots', spots.length)
+  animateCount('#stat-profiles', profiles.length)
 
   // 城市名回填到搜索框：这是页面上唯一显示当前城市的位置
   const cityName = storage.currentCityName()

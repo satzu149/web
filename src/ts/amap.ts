@@ -13,6 +13,7 @@
  */
 
 import type { Spot, Route } from './types'
+import { distanceKm } from './recommend'
 
 /**
  * 从 Vite 环境变量读取（必须用 import.meta.env.XXX 静态写法，Vite 才能在构建时替换）
@@ -27,7 +28,8 @@ const AMAP_SECURITY_CODE = import.meta.env.VITE_AMAP_SECURITY_CODE?.trim() || ''
 const AMAP_JS_URL =
   'https://webapi.amap.com/maps?v=2.0&key=' +
   encodeURIComponent(AMAP_KEY) +
-  '&plugin=AMap.DistrictSearch,AMap.Geocoder,AMap.CitySearch,AMap.PlaceSearch'
+  // 【优化】追加 AMap.Driving：行程时间轴上标注相邻景点的驾车距离/通勤时间
+  '&plugin=AMap.DistrictSearch,AMap.Geocoder,AMap.CitySearch,AMap.PlaceSearch,AMap.Driving'
 
 /** 全局 AMap 类型声明（避免引入 @types，SDK 运行时从 CDN 加载） */
 declare global {
@@ -80,6 +82,23 @@ export interface AmapNamespace {
   CitySearch?: new () => AmapCitySearchService
   /** 地点搜索（POI）插件，用于非内置城市的景点兜底拉取 */
   PlaceSearch?: new (options: Record<string, unknown>) => AmapPlaceSearchService
+  /** 【优化】驾车路径规划插件：计算相邻景点真实通勤距离/时长 */
+  Driving?: new (options?: Record<string, unknown>) => AmapDrivingService
+}
+
+/** 【优化】驾车路径规划服务（plugin=AMap.Driving 加载后可用） */
+interface AmapDrivingService {
+  /** origin/destination 为 [lng, lat]；status 为 complete 时 result.routes 含备选路线 */
+  search: (
+    origin: [number, number],
+    destination: [number, number],
+    callback: (status: string, result: AmapDrivingResult) => void,
+  ) => void
+}
+
+/** 【优化】驾车路径规划结果：只取第一条路线的距离（米）与时间（秒） */
+interface AmapDrivingResult {
+  routes?: Array<{ distance: number; time: number }>
 }
 
 interface AmapPlaceSearchService {
@@ -524,6 +543,82 @@ export function resetMap(container: HTMLElement): void {
   } catch {
     /* 实例已失效时忽略 */
   }
+}
+
+// ============ 【优化】相邻景点通勤计算（对标去哪儿「景点间距」标注） ============
+
+/** 一段通勤信息：distanceKm 公里、minutes 分钟；estimated=true 表示直线估算值 */
+export interface LegInfo {
+  distanceKm: number
+  minutes: number
+  estimated: boolean
+}
+
+/** 已算过的点对结果缓存：三条路线常共用相邻点，避免重复调 Driving 接口 */
+const legCache = new Map<string, LegInfo>()
+
+/** 直线估算兜底：城市道路按直线 ×1.35 绕行系数、均速 30km/h 估算 */
+function estimateLeg(a: Spot, b: Spot): LegInfo {
+  const km = distanceKm(a, b) * 1.35
+  return {
+    distanceKm: Math.round(km * 10) / 10,
+    minutes: Math.max(3, Math.round((km / 30) * 60)),
+    estimated: true,
+  }
+}
+
+/** 单段驾车查询：5 秒超时或插件缺失时回落到直线估算，绝不抛出 */
+function fetchOneLeg(a: Spot, b: Spot): Promise<LegInfo> {
+  const key = `${a.lng},${a.lat}-${b.lng},${b.lat}`
+  const cached = legCache.get(key)
+  if (cached) return Promise.resolve(cached)
+
+  const finish = (leg: LegInfo): LegInfo => {
+    legCache.set(key, leg)
+    return leg
+  }
+
+  const AMap = window.AMap
+  // 【优化】把构造器存成局部常量：TS 无法跨 Promise 回调保留可选属性的类型收窄，
+  // 直接写 AMap.Driving 会报 "possibly undefined"，用局部量可让收窄在闭包内生效。
+  const DrivingCtor = AMap?.Driving
+  if (!DrivingCtor || !isMapConfigured()) return Promise.resolve(finish(estimateLeg(a, b)))
+
+  return new Promise<LegInfo>((resolve) => {
+    const timer = window.setTimeout(() => resolve(finish(estimateLeg(a, b))), 5000)
+    try {
+      new DrivingCtor({}).search([a.lng, a.lat], [b.lng, b.lat], (status, result) => {
+        window.clearTimeout(timer)
+        const first = result?.routes?.[0]
+        if (status === 'complete' && first) {
+          resolve(
+            finish({
+              distanceKm: Math.round((first.distance / 1000) * 10) / 10,
+              minutes: Math.max(1, Math.round(first.time / 60)),
+              estimated: false,
+            }),
+          )
+        } else {
+          resolve(finish(estimateLeg(a, b)))
+        }
+      })
+    } catch {
+      window.clearTimeout(timer)
+      resolve(finish(estimateLeg(a, b)))
+    }
+  })
+}
+
+/**
+ * 计算一天内相邻景点的逐段通勤（串行请求，防止触发高德 QPS 限制）。
+ * 返回长度 = spots.length - 1；任何一段失败都降级为直线估算。
+ */
+export async function fetchLegs(spots: Spot[]): Promise<LegInfo[]> {
+  const legs: LegInfo[] = []
+  for (let i = 1; i < spots.length; i++) {
+    legs.push(await fetchOneLeg(spots[i - 1], spots[i]))
+  }
+  return legs
 }
 
 /** 地图不可用时的友好提示 HTML */

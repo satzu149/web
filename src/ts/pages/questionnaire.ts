@@ -17,6 +17,8 @@ import { flushNow } from '../xmlStore'
 
 /** 当前正在编辑的画像（表单由其回填而来）；null 表示新建 */
 let editing: Profile | null = null
+/** 【优化】待确认的问卷输入：首次提交先暂存并回显摘要，确认后才落库 */
+let pendingInput: QuestionnaireInput | null = null
 
 export function initQuestionnaire(): void {
   const user = currentUser()
@@ -67,6 +69,9 @@ export function initQuestionnaire(): void {
     $('#form-alert').addClass('d-none')
     if (user) $('#q-name').val(user.username)
     showEditingHint(false)
+    // 【优化】清空重填时一并取消待确认状态
+    pendingInput = null
+    hideConfirmPanel()
   })
 
   // 表单提交
@@ -123,7 +128,17 @@ export function initQuestionnaire(): void {
       return
     }
 
-    const profile = buildProfile(input)
+    // 【优化】需求确认摘要：首次提交只暂存输入并回显，点「确认无误」再次提交时才真正落库。
+    // 用状态位而不是新页面，保持原有表单结构与提交流程不变。
+    if (!pendingInput) {
+      pendingInput = input
+      showConfirmPanel(input)
+      return
+    }
+    const confirmed = pendingInput
+    pendingInput = null
+
+    const profile = buildProfile(confirmed)
     const isUpdate = Boolean(editing)
     if (editing) {
       // 修改已有画像：沿用 id，原位更新，避免「我的画像」重复累加
@@ -153,6 +168,17 @@ export function initQuestionnaire(): void {
   $('#questionnaire-form input, #questionnaire-form select').on('input change', function () {
     const id = $(this).attr('id')
     if (id) $(`#err-${id.replace(/^q-/, '')}`).text('')
+    // 【优化】摘要展示期间一旦改动表单就回到编辑态，避免确认内容与表单不一致
+    if (pendingInput) {
+      pendingInput = null
+      hideConfirmPanel()
+    }
+  })
+
+  // 【优化】「返回修改」：丢弃待确认输入，恢复原来的提交按钮
+  $('#confirm-back').on('click', function () {
+    pendingInput = null
+    hideConfirmPanel()
   })
 }
 
@@ -180,4 +206,39 @@ function showEditingHint(editingMode: boolean): void {
       ? '<i class="bi bi-arrow-repeat me-1"></i>更新画像并重新规划路线'
       : '<i class="bi bi-check2-circle me-1"></i>生成画像并规划路线',
   )
+}
+
+// ============ 【优化】需求确认摘要（对标马蜂窝 AI 路书「需求校准后再生成」） ============
+
+/** 显示确认面板：回显需求摘要、隐藏原提交按钮 */
+function showConfirmPanel(input: QuestionnaireInput): void {
+  $('#confirm-summary').html(buildSummaryHtml(input))
+  $('#confirm-panel').removeClass('d-none')
+  $('#submit-btn').addClass('d-none')
+  $('#form-alert').addClass('d-none')
+  $('#confirm-panel')[0]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
+
+/** 隐藏确认面板，恢复原提交按钮（返回修改 / 表单变动 / 清空重填时调用） */
+function hideConfirmPanel(): void {
+  $('#confirm-panel').addClass('d-none')
+  $('#submit-btn').removeClass('d-none')
+}
+
+/** 把问卷输入拼成一段可读的需求摘要；转义自由输入字段，避免注入 HTML */
+function buildSummaryHtml(input: QuestionnaireInput): string {
+  const esc = (s: string): string =>
+    s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
+  const paceText: Record<string, string> = { relaxed: '轻松', normal: '适中', intense: '紧凑' }
+  const tagNames = (input.preferences ?? [])
+    .map((id) => TAGS.find((t) => t.id === id)?.name)
+    .filter((n): n is string => Boolean(n))
+  const playNames = (input.plays ?? [])
+    .map((id) => PLAYS.find((p) => p.id === id)?.name)
+    .filter((n): n is string => Boolean(n))
+  return `<div class="fw-bold mb-2"><i class="bi bi-list-check me-1"></i>请确认你的出游需求</div>
+    <div class="mb-1">${esc(input.name)} · ${input.days} 天 · 预算 ¥${input.budget} · ${paceText[input.pace] ?? '适中'}节奏 · ${esc(input.companion || '未填写')}</div>
+    <div class="mb-1">偏好：${tagNames.length ? tagNames.map(esc).join('、') : '无'}</div>
+    <div>想玩：${playNames.length ? playNames.map(esc).join('、') : '不限'}</div>
+    <hr class="my-2" /><div class="text-muted">确认后将据此生成画像并规划三套路线；点「返回修改」可继续调整。</div>`
 }

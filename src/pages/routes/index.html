@@ -49,9 +49,23 @@
       </div>
     </div>
 
+    <!-- 【优化】三套方案同屏对比（对标去哪儿一次生成 3 套路线）：生成后显示 -->
+    <div class="card shadow-sm mb-4 d-none" id="route-compare">
+      <div class="card-header bg-white">
+        <h5 class="card-title mb-0"><i class="bi bi-columns-gap me-2"></i>三套方案对比</h5>
+      </div>
+      <div class="card-body" id="route-compare-body"></div>
+    </div>
+
     <!-- 生成结果 -->
     <div id="route-results"></div>
+
+    <!-- 【优化】轻量提示（拖拽调序 / 一键优化等操作反馈） -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="routes-toast"></div>
   </div>
 </main>
+
+<!-- 【优化】打印专用行程单（仅在打印/导出 PDF 时可见，页面中不占位） -->
+<div id="print-area" class="d-none d-print-block"></div>
 
 <xq-include file="/partials/footer.html"></xq-include>

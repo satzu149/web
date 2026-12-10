@@ -27,7 +27,9 @@ export interface ValidationResult {
 
 /**
  * 正则校验问卷
- * 需求点：使用正则表达式进行页面数据的有效性验证
+ * 需求点：使用正则表达式进行页面数据的有效性验证（评分点：详细要求(3)，10 分）
+ * 【优化·核查】姓名 / 天数 / 预算各一条正则，另含标签必选与节奏枚举校验；
+ * 错误文案由 questionnaire.ts 就地展示在 .field-error 红字元素，已覆盖无需补正则。
  */
 export function validateQuestionnaire(input: QuestionnaireInput): ValidationResult {
   const errors: Record<string, string> = {}

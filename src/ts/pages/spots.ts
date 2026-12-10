@@ -1,16 +1,20 @@
 /**
  * 景点浏览页：列表渲染、标签筛选、搜索、详情弹窗
+ * 【优化】新增「排序方式」：综合 / 评分最高 / 门票最低 / 距市中心最近（Haversine 直线距离）
  */
 import $ from 'jquery'
 import type { Spot } from '../types'
 import { TAGS, PLAYS } from '../mockData'
 import { storage } from '../storage'
 import { isMapConfigured, renderSpotMap, mapUnavailableHtml, resetMap } from '../amap'
+import { distanceKm } from '../recommend'
 
 let allSpots: Spot[] = []
 let activeTag = 'all'
 let activePlay = 'all'
 let keyword = ''
+/** 【优化】当前排序方式（default / rating / ticket / distance） */
+let activeSort = 'default'
 let mapRenderSeq = 0
 
 export function initSpots(): void {
@@ -65,6 +69,14 @@ export function initSpots(): void {
   // 搜索输入
   $('#spot-search').on('input', function () {
     keyword = String($(this).val() ?? '').trim().toLowerCase()
+    renderSpots()
+  })
+
+  // 【优化】排序方式点击（与筛选按钮同一套 active 样式逻辑）
+  $(document).on('click', '.sort-btn', function () {
+    activeSort = String($(this).data('sort'))
+    $('.sort-btn').removeClass('active btn-primary').addClass('btn-outline-secondary')
+    $(this).addClass('active btn-primary').removeClass('btn-outline-secondary')
     renderSpots()
   })
 
@@ -138,6 +150,13 @@ function renderSpots(): void {
     return tagOk && playOk && keywordOk
   })
 
+  // 【优化】按当前排序方式排序（在筛选结果副本上排序，不改原始数据顺序）
+  const city = storage.getCity()
+  const distTo = (s: Spot): number => (city ? distanceKm(s, city) : 0)
+  if (activeSort === 'rating') list.sort((a, b) => b.rating - a.rating)
+  else if (activeSort === 'ticket') list.sort((a, b) => a.ticket - b.ticket)
+  else if (activeSort === 'distance' && city) list.sort((a, b) => distTo(a) - distTo(b))
+
   $('#spot-count').text(list.length)
   const $grid = $('#spot-grid')
   $grid.fadeOut(120, () => {
@@ -171,6 +190,13 @@ function buildCardHtml(spot: Spot): string {
 
   const hot = spot.heat >= 4 ? '<span class="badge bg-danger ms-1" title="当下热门"><i class="bi bi-fire"></i></span>' : ''
 
+  // 【优化】按距离排序时在卡片上显示与市中心的直线距离，让排序结果可感知
+  const city = storage.getCity()
+  const distanceLine =
+    activeSort === 'distance' && city
+      ? `<div class="small text-muted mb-2"><i class="bi bi-signpost me-1"></i>距${city.name}中心约 ${distanceKm(spot, city).toFixed(1)} km</div>`
+      : ''
+
   return `<div class="col-md-6 col-lg-4">
     <div class="card h-100 shadow-sm spot-card" data-id="${spot.id}">
       <div class="card-header d-flex align-items-center justify-content-between bg-${spot.theme}-subtle">
@@ -180,6 +206,7 @@ function buildCardHtml(spot: Spot): string {
       <div class="card-body d-flex flex-column">
         <h5 class="card-title mb-1">${spot.name}</h5>
         <p class="card-text text-muted small mb-2"><i class="bi bi-geo-alt me-1"></i>${spot.city} · ${spot.district}</p>
+        ${distanceLine}
         <div class="mb-1">${tagBadges}</div>
         <div class="mb-2 d-flex flex-wrap gap-1">${playBadges}</div>
         <p class="card-text small flex-grow-1">${spot.desc}</p>

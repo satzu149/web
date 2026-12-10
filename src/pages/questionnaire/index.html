@@ -101,6 +101,13 @@
             </div>
             <p class="text-muted small">提交后将自动构建用户画像，并跳转到智能路线页生成三套行程方案。</p>
             <button type="submit" class="btn btn-primary w-100" id="submit-btn"><i class="bi bi-check2-circle me-1"></i>生成画像并规划路线</button>
+            <!-- 【优化】需求确认摘要（对标马蜂窝 AI 路书「需求校准后再生成」）：
+                 首次提交先回显需求，确认后才真正生成画像，避免填错直接跳走 -->
+            <div class="d-none" id="confirm-panel">
+              <div class="alert alert-primary small mb-3" id="confirm-summary"></div>
+              <button type="submit" class="btn btn-primary w-100 mb-2" id="confirm-btn"><i class="bi bi-check2-all me-1"></i>确认无误，生成画像</button>
+              <button type="button" class="btn btn-outline-secondary w-100 btn-sm" id="confirm-back"><i class="bi bi-arrow-left me-1"></i>返回修改</button>
+            </div>
             <div class="alert alert-info small mt-3 mb-0">
               <i class="bi bi-shield-check me-1"></i>数据仅保存在你的浏览器本地，不上传服务器。
             </div>

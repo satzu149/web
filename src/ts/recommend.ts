@@ -39,6 +39,15 @@ const STRATEGY_WEIGHTS: Record<Strategy, StrategyWeight> = {
 
 /** Haversine 球面距离，返回真实公里数（基于 GCJ-02 经纬度） */
 function distance(a: Spot, b: Spot): number {
+  return distanceKm(a, b)
+}
+
+/**
+ * 【优化】两点间球面距离（公里，Haversine，GCJ-02 经纬度）。
+ * 从私有 distance 抽为公共导出，供行程拖拽重排后的统计重算、
+ * 景点页「距离最近」排序等场景复用，避免多处各写一遍公式。
+ */
+export function distanceKm(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
   const R = 6371 // 地球平均半径（km）
   const rad = (deg: number) => (deg * Math.PI) / 180
   const dLat = rad(b.lat - a.lat)
@@ -47,6 +56,68 @@ function distance(a: Spot, b: Spot): number {
   const lat2 = rad(b.lat)
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2
   return 2 * R * Math.asin(Math.sqrt(h))
+}
+
+/**
+ * 【优化】贪心就近重排一天的景点（对标去哪儿「一键优化顺序，避免走回头路」）。
+ * 从离几何中心最远的端点出发，每一步选离当前点最近的下一个点，
+ * 使总折返最少；原数组不被修改。
+ */
+export function sortByNearest(spots: Spot[]): Spot[] {
+  if (spots.length <= 2) return [...spots]
+  // 起点选离质心最远的点：从城区一端向另一端推进，避免从中间出发来回折返
+  const cLng = spots.reduce((s, p) => s + p.lng, 0) / spots.length
+  const cLat = spots.reduce((s, p) => s + p.lat, 0) / spots.length
+  const remaining = [...spots]
+  let startIndex = 0
+  let maxDist = -1
+  remaining.forEach((p, i) => {
+    const d = distanceKm(p, { lng: cLng, lat: cLat })
+    if (d > maxDist) {
+      maxDist = d
+      startIndex = i
+    }
+  })
+  const ordered: Spot[] = []
+  let current = remaining.splice(startIndex, 1)[0]
+  ordered.push(current)
+  while (remaining.length) {
+    let bestIndex = 0
+    let bestDist = Infinity
+    remaining.forEach((p, i) => {
+      const d = distanceKm(current, p)
+      if (d < bestDist) {
+        bestDist = d
+        bestIndex = i
+      }
+    })
+    current = remaining.splice(bestIndex, 1)[0]
+    ordered.push(current)
+  }
+  return ordered
+}
+
+/**
+ * 【优化】重算路线统计数据：用户拖拽调序 / 增删景点 / 一键优化后调用。
+ * 就地更新 day 与 route 上的 cost / duration / distance / totalCost /
+ * totalDistance / avgRating / hotSpotCount，保证卡片统计与行程内容一致。
+ */
+export function recalcRoute(route: Route): void {
+  const round1 = (n: number): number => Math.round(n * 10) / 10
+  route.days.forEach((day) => {
+    day.cost = round1(day.spots.reduce((s, x) => s + x.ticket, 0))
+    day.duration = round1(day.spots.reduce((s, x) => s + x.duration, 0))
+    let dist = 0
+    for (let i = 1; i < day.spots.length; i++) {
+      dist += distanceKm(day.spots[i - 1], day.spots[i])
+    }
+    day.distance = round1(dist)
+  })
+  const all = route.days.flatMap((d) => d.spots)
+  route.totalCost = round1(all.reduce((s, x) => s + x.ticket, 0))
+  route.totalDistance = round1(route.days.reduce((s, d) => s + d.distance, 0))
+  route.avgRating = all.length ? round1(all.reduce((s, x) => s + x.rating, 0) / all.length) : 0
+  route.hotSpotCount = all.filter((s) => s.heat >= 4).length
 }
 
 /** 用户选中的玩法 id（兼容旧画像） */

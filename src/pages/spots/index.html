@@ -19,6 +19,16 @@
         <label class="form-label small text-muted mb-1">按玩法筛选</label>
         <div class="d-flex flex-wrap gap-2" id="filter-plays"></div>
       </div>
+      <!-- 【优化】多维排序（对标袋鹿「分类/评分/距离」筛选）：评分 / 门票 / 距市中心 -->
+      <div class="mb-3">
+        <label class="form-label small text-muted mb-1">排序方式</label>
+        <div class="d-flex flex-wrap gap-2" id="filter-sort">
+          <button type="button" class="btn btn-sm btn-primary sort-btn active" data-sort="default">综合推荐</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary sort-btn" data-sort="rating"><i class="bi bi-star me-1"></i>评分最高</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary sort-btn" data-sort="ticket"><i class="bi bi-piggy-bank me-1"></i>门票最低</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary sort-btn" data-sort="distance"><i class="bi bi-geo me-1"></i>距市中心最近</button>
+        </div>
+      </div>
       <div class="input-group" style="max-width: 420px;">
         <span class="input-group-text"><i class="bi bi-search"></i></span>
         <input type="text" class="form-control" id="spot-search" placeholder="搜索景点名称、区域或玩法…" />
